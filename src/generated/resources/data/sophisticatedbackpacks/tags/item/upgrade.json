@@ -57,6 +57,7 @@
     "sophisticatedbackpacks:refill_upgrade",
     "sophisticatedbackpacks:magnet_upgrade",
     "sophisticatedbackpacks:advanced_refill_upgrade",
-    "sophisticatedbackpacks:stack_downgrade_tier_2"
+    "sophisticatedbackpacks:stack_downgrade_tier_2",
+    "sophisticatedbackpacks:sleeping_upgrade"
   ]
 }

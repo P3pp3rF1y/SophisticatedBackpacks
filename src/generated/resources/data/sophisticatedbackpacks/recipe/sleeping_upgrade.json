@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "sophisticatedcore:item_enabled",
+      "itemRegistryName": "sophisticatedbackpacks:sleeping_upgrade"
+    }
+  ],
+  "type": "sophisticatedbackpacks:sleeping_upgrade",
+  "category": "misc",
+  "key": {
+    "B": "sophisticatedbackpacks:upgrade_base",
+    "W": "#minecraft:wool"
+  },
+  "pattern": [
+    "WWW",
+    " B "
+  ],
+  "result": {
+    "id": "sophisticatedbackpacks:sleeping_upgrade"
+  }
+}

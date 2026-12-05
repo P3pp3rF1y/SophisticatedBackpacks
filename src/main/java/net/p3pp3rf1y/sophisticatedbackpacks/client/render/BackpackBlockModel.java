@@ -141,6 +141,7 @@ public class BackpackBlockModel implements UnbakedModel {
 		public boolean tankRight;
 		public RenderData.@Nullable TankRenderData rightTankRenderData = null;
 		public boolean battery;
+		public boolean sleepingBag;
 		public RenderData.@Nullable BatteryRenderData batteryRenderData = null;
 		private final ItemTransforms itemTransforms;
 
@@ -173,6 +174,7 @@ public class BackpackBlockModel implements UnbakedModel {
 			rightTankRenderData = null;
 			battery = false;
 			batteryRenderData = null;
+			sleepingBag = state != null && state.hasProperty(SLEEPING_BAG) && state.getValue(SLEEPING_BAG);
 
 			if (state != null && state.hasProperty(LEFT_TANK) && state.hasProperty(RIGHT_TANK) && state.hasProperty(BATTERY)) {
 				tankLeft = state.getValue(LEFT_TANK);
@@ -214,6 +216,9 @@ public class BackpackBlockModel implements UnbakedModel {
 
 			if (context != WORN) {
 				builder.addAll(models.get(ModelPart.STRAPS));
+			}
+			if (sleepingBag) {
+				builder.addAll(models.get(ModelPart.SLEEPING_BAG));
 			}
 
 			parts.add(new SimpleModelWrapper(builder.build(), true, particleMaterial));
@@ -914,6 +919,29 @@ public class BackpackBlockModel implements UnbakedModel {
 
 			return bakedQuads;
 		}
+
+		List<BakedQuad> getGuiBodyEnvelope() {
+			List<BakedQuad> quads = new ArrayList<>(models.get(ModelPart.BASE).getAll());
+			quads.addAll(models.get(ModelPart.STRAPS).getAll());
+			quads.addAll(models.get(tankLeft ? ModelPart.LEFT_TANK : ModelPart.LEFT_POUCH).getAll());
+			quads.addAll(models.get(tankRight ? ModelPart.RIGHT_TANK : ModelPart.RIGHT_POUCH).getAll());
+			quads.addAll(models.get(battery ? ModelPart.BATTERY : ModelPart.FRONT_POUCH).getAll());
+			// Measure the complete indicator meshes, regardless of the current fluid fill or battery charge.
+			if (tankLeft) {
+				quads.addAll(models.getOrDefault(ModelPart.LEFT_TANK_FLUID, QuadCollection.EMPTY).getAll());
+			}
+			if (tankRight) {
+				quads.addAll(models.getOrDefault(ModelPart.RIGHT_TANK_FLUID, QuadCollection.EMPTY).getAll());
+			}
+			if (battery) {
+				quads.addAll(models.getOrDefault(ModelPart.BATTERY_CHARGE, QuadCollection.EMPTY).getAll());
+			}
+			return quads;
+		}
+
+		List<BakedQuad> getSleepingBagQuads() {
+			return models.get(ModelPart.SLEEPING_BAG).getAll();
+		}
 	}
 
 	public record UnbakedBlockStateModel(Variant variant) implements CustomUnbakedBlockStateModel {
@@ -979,7 +1007,7 @@ public class BackpackBlockModel implements UnbakedModel {
 	}
 
 	public enum ModelPart {
-		BASE, BATTERY, FRONT_POUCH, LEFT_POUCH, LEFT_TANK, RIGHT_POUCH, RIGHT_TANK, STRAPS, LEFT_TANK_FLUID, RIGHT_TANK_FLUID, BATTERY_CHARGE, DISPLAY_ITEM
+		BASE, BATTERY, FRONT_POUCH, LEFT_POUCH, LEFT_TANK, RIGHT_POUCH, RIGHT_TANK, STRAPS, LEFT_TANK_FLUID, RIGHT_TANK_FLUID, BATTERY_CHARGE, DISPLAY_ITEM, SLEEPING_BAG
 	}
 
 	private record PartModel(Identifier parent, TextureSlots.Data textures) implements UnbakedModel {

@@ -9,11 +9,15 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeDyeRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.init.ModDataComponents;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.DyeVariantPair;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.SingleColorDyeRecipeSpec;
+import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.util.ColorHelper;
 
 import java.util.ArrayList;
@@ -71,6 +75,46 @@ public class DyeRecipesMaker {
 			recipes.add(new RecipeHolder<>(ClientRecipeHelper.recipeKey(id), new ShapedRecipe(new Recipe.CommonInfo(true),
 					new CraftingRecipe.CraftingBookInfo(CraftingBookCategory.MISC, ""), pattern, ItemStackTemplate.fromNonEmptyStack(backpackOutput))));
 		}
+	}
+
+	public static SingleColorDyeRecipeSpec getSleepingUpgradeDyeRecipeSpec() {
+		SleepingUpgradeDyeRecipe recipe = new SleepingUpgradeDyeRecipe();
+		ItemStack upgrade = new ItemStack(ModItems.SLEEPING_UPGRADE.get());
+		List<DyeVariantPair> variants = new ArrayList<>();
+		for (DyeColor color : DyeColor.values()) {
+			ItemStack dye = new ItemStack(dyeItem(color));
+			ItemStack result = recipe.assemble(CraftingInput.of(2, 1, List.of(upgrade, dye)));
+			variants.add(new DyeVariantPair(dye, result));
+		}
+		return new SingleColorDyeRecipeSpec(SophisticatedBackpacks.getIdentifier("single_color_sleeping_upgrade"), List.of(upgrade), variants);
+	}
+
+	public static boolean canShowDyeUsagesFor(ItemStack stack) {
+		if (stack.is(ModItems.SLEEPING_UPGRADE.get())) {
+			return !stack.has(ModDataComponents.SLEEPING_BAG_COLOR) && !stack.has(ModDataComponents.SLEEPING_BAG_DEPLOYMENT);
+		}
+		return stack.getItem() instanceof BackpackItem && !stack.has(ModCoreDataComponents.MAIN_COLOR) && !stack.has(ModCoreDataComponents.ACCENT_COLOR)
+				&& !stack.has(ModCoreDataComponents.RENDER_DATA);
+	}
+
+	public static boolean canShowDyeRecipesFor(ItemStack stack) {
+		if (stack.is(ModItems.SLEEPING_UPGRADE.get())) {
+			return stack.has(ModDataComponents.SLEEPING_BAG_COLOR) && !stack.has(ModDataComponents.SLEEPING_BAG_DEPLOYMENT);
+		}
+		if (!stack.is(ModItems.BACKPACK.get()) || !stack.has(ModCoreDataComponents.MAIN_COLOR) || !stack.has(ModCoreDataComponents.ACCENT_COLOR)) {
+			return false;
+		}
+		int mainColor = stack.get(ModCoreDataComponents.MAIN_COLOR);
+		int accentColor = stack.get(ModCoreDataComponents.ACCENT_COLOR);
+		if (mainColor != accentColor) {
+			return false;
+		}
+		for (DyeColor dyeColor : DyeColor.values()) {
+			if (dyeColor.getTextureDiffuseColor() == mainColor) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static Item dyeItem(DyeColor color) {
