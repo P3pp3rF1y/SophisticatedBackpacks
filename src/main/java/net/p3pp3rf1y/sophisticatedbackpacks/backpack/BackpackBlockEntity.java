@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
@@ -31,6 +32,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.LinkedStorageJukebo
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContext;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.IContextAwareContainer;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.controller.ControllerBlockEntityBase;
 import net.p3pp3rf1y.sophisticatedcore.controller.ControllerStorageKey;
@@ -44,7 +46,6 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointStackS
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageHostDescriptor;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageStackLifecycle;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderInfo;
-import net.p3pp3rf1y.sophisticatedcore.renderdata.TankPosition;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.util.LegacyItemStackMigration;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
@@ -59,6 +60,7 @@ import static net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks.BACKPACK_TILE_
 
 public class BackpackBlockEntity extends BlockEntity implements IControllableStorage, ILinkedStorageBlockEndpoint {
 	public static final String BACKPACK_DATA_TAG = "backpackData";
+	private static final String PICKUP_RETURN_SLOT_TAG = "pickupReturnSlot";
 	private static final BackpackLinkedStorageEndpointAdapter STACK_ENDPOINT_ADAPTER = new BackpackLinkedStorageEndpointAdapter();
 	private static final ILinkedStorageEndpointAdapter<ILinkedStorageBlockEndpoint> BLOCK_ENDPOINT_ADAPTER = new ILinkedStorageEndpointAdapter<>() {
 		@Override
@@ -97,6 +99,8 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 	private IBackpackWrapper backpackWrapper = IBackpackWrapper.Noop.INSTANCE;
 	@Nullable
 	private ItemStack pendingLoadedBackpack;
+	@Nullable
+	private BackpackPickupSlot pickupReturnSlot;
 	private boolean updateBlockRender = true;
 
 	private boolean chunkBeingUnloaded = false;
@@ -133,6 +137,15 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 
 	public BackpackBlockEntity(BlockPos pos, BlockState state) {
 		super(BACKPACK_TILE_TYPE.get(), pos, state);
+	}
+
+	public void setPickupReturnSlot(BackpackPickupSlot pickupSlot) {
+		pickupReturnSlot = pickupSlot;
+		setChanged();
+	}
+
+	boolean tryReturnBackpackToPickupSlot(Player player, ItemStack backpack) {
+		return pickupReturnSlot != null && pickupReturnSlot.tryRestore(player, backpack);
 	}
 
 	public void setBackpack(ItemStack backpack) {
@@ -231,6 +244,9 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 		super.loadAdditional(tag, registries);
 		// Defer linked-storage resolution until onLoad, after LevelChunk assigns the level and its SavedData is available.
 		pendingLoadedBackpack = getBackpackFromNbt(tag, registries);
+		pickupReturnSlot = tag.contains(PICKUP_RETURN_SLOT_TAG)
+				? BackpackPickupSlot.CODEC.parse(NbtOps.INSTANCE, tag.getCompound(PICKUP_RETURN_SLOT_TAG)).result().orElse(null)
+				: null;
 		loadControllerPos(tag);
 
 		if (level != null && !level.isClientSide()) {
@@ -249,11 +265,16 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 		} else if (level != null && backpackWrapper != IBackpackWrapper.Noop.INSTANCE && backpackWrapper.getBackpack().getItem() instanceof BackpackItem) {
 			setBackpack(backpackWrapper.getBackpack());
 		}
-		// Re-render after installing the loaded wrapper.
 		if (level != null && level.isClientSide) {
 			WorldHelper.notifyBlockUpdate(this);
+		} else if (level != null && getBlockState().getValue(SLEEPING_BAG) != SleepingBagService.hasRolledBag(backpackWrapper.getRenderInfo())) {
+			// Older saves have no attachment flag; derive it from the loaded upgrade render data.
+			refreshRenderState();
 		}
 		registerWithControllerOnLoad();
+		if (level instanceof ServerLevel serverLevel) {
+			SleepingBagService.onBackpackLoad(serverLevel, this);
+		}
 	}
 
 	private void setBackpackFromNbt(CompoundTag nbt, HolderLookup.Provider registries) {
@@ -269,6 +290,9 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 		super.saveAdditional(tag, registries);
 		writeBackpack(tag, registries);
 		saveControllerPos(tag);
+		if (pickupReturnSlot != null) {
+			BackpackPickupSlot.CODEC.encodeStart(NbtOps.INSTANCE, pickupReturnSlot).result().ifPresent(value -> tag.put(PICKUP_RETURN_SLOT_TAG, value));
+		}
 	}
 
 	private void writeBackpack(CompoundTag ret, HolderLookup.Provider registries) {
@@ -376,18 +400,14 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 	}
 
 	public void refreshRenderState() {
-		BlockState state = getBlockState();
-		state = state.setValue(LEFT_TANK, false);
-		state = state.setValue(RIGHT_TANK, false);
-		RenderInfo renderInfo = backpackWrapper.getRenderInfo();
-		for (TankPosition pos : renderInfo.getTankRenderInfos().keySet()) {
-			if (pos == TankPosition.LEFT) {
-				state = state.setValue(LEFT_TANK, true);
-			} else if (pos == TankPosition.RIGHT) {
-				state = state.setValue(RIGHT_TANK, true);
-			}
+		// Removal can clear upgrade render data while this block entity still exists.
+		// Never restore its old block state over the replacement.
+		if (level == null || !level.getBlockState(worldPosition).is(getBlockState().getBlock())) {
+			return;
 		}
-		state = state.setValue(BATTERY, renderInfo.getBatteryRenderInfo().isPresent());
+		updateBlockRender = true;
+		RenderInfo renderInfo = backpackWrapper.getRenderInfo();
+		BlockState state = withTankAndBatteryState(getBlockState(), renderInfo).setValue(SLEEPING_BAG, SleepingBagService.hasRolledBag(renderInfo));
 		Level l = Objects.requireNonNull(level);
 		l.setBlockAndUpdate(worldPosition, state);
 		l.updateNeighborsAt(worldPosition, state.getBlock());

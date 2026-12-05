@@ -48,9 +48,8 @@ public record BackpackOpenPayload(int slotIndex, String identifier, String handl
 
 		if (!payload.handlerName.isEmpty()) {
 			int adjustedSlotIndex = payload.slotIndex;
-			if (adjustedSlotIndex == CHEST_SLOT) {
-				adjustedSlotIndex -= 36;
-			} else if (adjustedSlotIndex == OFFHAND_SLOT) {
+			if ((adjustedSlotIndex == CHEST_SLOT && PlayerInventoryProvider.ARMOR_INVENTORY.equals(payload.handlerName))
+					|| (adjustedSlotIndex == OFFHAND_SLOT && PlayerInventoryProvider.OFFHAND_INVENTORY.equals(payload.handlerName))) {
 				adjustedSlotIndex = 0;
 			}
 			BackpackContext.Item backpackContext = new BackpackContext.Item(payload.handlerName, payload.identifier, adjustedSlotIndex,

@@ -102,6 +102,12 @@ repositories {
             includeGroup "io.wispforest"
         }
     }
+    maven {
+        url = "https://api.modrinth.com/maven"
+        content {
+            includeModule "maven.modrinth", "comforts"
+        }
+    }
 }
 
 base {
@@ -214,6 +220,7 @@ dependencies {
     localRuntime "curse.maven:sawmill-964817:${sawmill_cf_file_id}"
     compileOnly "curse.maven:moonlightlib-499980:${moonlightlib_cf_file_id}"
     localRuntime "curse.maven:moonlightlib-499980:${moonlightlib_cf_file_id}"
+    localRuntime "maven.modrinth:comforts:${comforts_version}"
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.11.+'
     testImplementation "org.mockito:mockito-core:5.12.+"

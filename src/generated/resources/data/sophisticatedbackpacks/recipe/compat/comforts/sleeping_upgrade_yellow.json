@@ -1,0 +1,30 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "sophisticatedcore:item_enabled",
+      "itemRegistryName": "sophisticatedbackpacks:sleeping_upgrade"
+    },
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "comforts"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "sophisticatedbackpacks:sleeping_upgrade_from_comforts",
+  "ingredients": [
+    {
+      "item": "sophisticatedbackpacks:upgrade_base"
+    },
+    {
+      "item": "comforts:sleeping_bag_yellow"
+    }
+  ],
+  "result": {
+    "components": {
+      "sophisticatedbackpacks:sleeping_bag_color": 16701501
+    },
+    "count": 1,
+    "id": "sophisticatedbackpacks:sleeping_upgrade"
+  }
+}

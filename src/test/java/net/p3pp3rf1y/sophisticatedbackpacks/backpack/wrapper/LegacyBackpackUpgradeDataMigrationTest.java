@@ -283,18 +283,23 @@ class LegacyBackpackUpgradeDataMigrationTest {
 	}
 
 	@Test
-	void migrationCasesCoverEveryConcreteRegisteredUpgradeItem() {
+	void migrationCasesCoverEveryConcreteRegisteredLegacyUpgradeItem() {
 		Set<Item> caseItems = MIGRATION_CASES.stream().map(MigrationCase::item).collect(Collectors.toSet());
 		Set<Item> registeredUpgradeItems = ModItems.ITEMS.getEntries().stream().map(holder -> holder.get()).filter(IUpgradeItem.class::isInstance)
 				.collect(Collectors.toSet());
 
+		removeUpgradesIntroducedAfterLegacyNbt(registeredUpgradeItems);
+
 		assertEquals(MIGRATION_CASES.size(), caseItems.size(), "Migration cases must not contain duplicate items");
-		assertEquals(54, caseItems.size(), "Expected concrete registered Backpack IUpgradeItem count");
+		assertEquals(54, caseItems.size(), "Expected legacy Backpack IUpgradeItem count");
 		assertEquals(40, MIGRATION_CASES.stream().filter(migrationCase -> !migrationCase.commonEnabledOnly()).count(),
 				"Expected stateful migration case count");
 		assertEquals(14, MIGRATION_CASES.stream().filter(MigrationCase::commonEnabledOnly).count(), "Expected common-enabled-only migration case count");
-		assertEquals(54, registeredUpgradeItems.size(), "Registered concrete Backpack IUpgradeItem count changed");
-		assertEquals(registeredUpgradeItems, caseItems, "Every registered Backpack IUpgradeItem must have a migration case");
+		assertEquals(registeredUpgradeItems, caseItems, "Every legacy Backpack IUpgradeItem must have a migration case");
+	}
+
+	private static void removeUpgradesIntroducedAfterLegacyNbt(Set<Item> upgradeItems) {
+		upgradeItems.remove(ModItems.SLEEPING_UPGRADE.get());
 	}
 
 	private static void assertMigrates(MigrationCase migrationCase) {

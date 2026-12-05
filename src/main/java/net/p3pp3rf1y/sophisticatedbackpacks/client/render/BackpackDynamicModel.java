@@ -9,13 +9,12 @@ import com.mojang.datafixers.util.Either;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.block.model.BlockElement;
-import net.minecraft.client.renderer.block.model.BlockModel;
-import net.minecraft.client.renderer.block.model.ItemOverrides;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
+import net.minecraft.client.renderer.block.model.*;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.client.resources.model.*;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.Material;
+import net.minecraft.client.resources.model.ModelBaker;
+import net.minecraft.client.resources.model.ModelState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -49,13 +48,13 @@ import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackShapeHelper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackRenderInfo;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderInfo;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.TankPosition;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IRenderedBatteryUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IRenderedTankUpgrade;
 
 import javax.annotation.Nullable;
-
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
@@ -124,6 +123,7 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 		private static final ModelProperty<Boolean> HAS_TANK_LEFT = new ModelProperty<>();
 		private static final ModelProperty<Boolean> HAS_TANK_RIGHT = new ModelProperty<>();
 		private static final ModelProperty<Boolean> HAS_BATTERY = new ModelProperty<>();
+		private static final ModelProperty<Boolean> HAS_SLEEPING_BAG = new ModelProperty<>();
 		private static final ModelProperty<IRenderedTankUpgrade.TankRenderInfo> LEFT_TANK_RENDER_INFO = new ModelProperty<>();
 		private static final ModelProperty<IRenderedTankUpgrade.TankRenderInfo> RIGHT_TANK_RENDER_INFO = new ModelProperty<>();
 		private static final ModelProperty<IRenderedBatteryUpgrade.BatteryRenderInfo> BATTERY_RENDER_INFO = new ModelProperty<>();
@@ -165,6 +165,8 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 		@Nullable
 		private IRenderedTankUpgrade.TankRenderInfo rightTankRenderInfo = null;
 		private boolean battery;
+		private boolean sleepingBag;
+		private final ItemTransform[] rolledGuiTransforms = new ItemTransform[8];
 		@Nullable
 		private IRenderedBatteryUpgrade.BatteryRenderInfo batteryRenderInfo = null;
 		private final ItemTransforms itemTransforms;
@@ -177,24 +179,20 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 			this.itemTransforms = itemTransforms;
 		}
 
-		public Optional<VoxelShape> getShape(Direction dir, boolean leftTank, boolean rightTank, boolean battery) {
+		public Optional<VoxelShape> getShape(Direction dir, boolean leftTank, boolean rightTank, boolean battery, boolean sleepingBag) {
 			if (!hasPartShapes()) {
 				return Optional.empty();
 			}
 
-			BackpackShapeHelper.ShapeKey key = BackpackShapeHelper.ShapeKey.of(dir, leftTank, rightTank, battery);
-			return Optional.of(shapeCache.computeIfAbsent(key, k -> composeShape(dir, leftTank, rightTank, battery)));
+			BackpackShapeHelper.ShapeKey key = BackpackShapeHelper.ShapeKey.of(dir, leftTank, rightTank, battery, sleepingBag);
+			return Optional.of(shapeCache.computeIfAbsent(key, k -> BackpackShapeHelper.composeAndRotate(k, this::getPartShape)));
 		}
 
 		private boolean hasPartShapes() {
 			return partShapes.containsKey(ModelPart.BASE) && partShapes.containsKey(ModelPart.LEFT_POUCH) && partShapes.containsKey(ModelPart.LEFT_TANK)
 					&& partShapes.containsKey(ModelPart.RIGHT_POUCH) && partShapes.containsKey(ModelPart.RIGHT_TANK)
-					&& partShapes.containsKey(ModelPart.FRONT_POUCH) && partShapes.containsKey(ModelPart.BATTERY);
-		}
-
-		private VoxelShape composeShape(Direction dir, boolean leftTank, boolean rightTank, boolean battery) {
-			BackpackShapeHelper.ShapeKey key = BackpackShapeHelper.ShapeKey.of(dir, leftTank, rightTank, battery);
-			return BackpackShapeHelper.composeAndRotate(key, this::getPartShape);
+					&& partShapes.containsKey(ModelPart.FRONT_POUCH) && partShapes.containsKey(ModelPart.BATTERY)
+					&& partShapes.containsKey(ModelPart.SLEEPING_BAG);
 		}
 
 		private VoxelShape getPartShape(BackpackShapeHelper.Part part) {
@@ -206,6 +204,7 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 				case LEFT_TANK -> partShapes.get(ModelPart.LEFT_TANK);
 				case RIGHT_POUCH -> partShapes.get(ModelPart.RIGHT_POUCH);
 				case RIGHT_TANK -> partShapes.get(ModelPart.RIGHT_TANK);
+				case SLEEPING_BAG -> partShapes.get(ModelPart.SLEEPING_BAG);
 			};
 		}
 
@@ -247,11 +246,15 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 			if (lastContext != WORN) {
 				ret.addAll(models.get(ModelPart.STRAPS).getQuads(state, side, rand, extraData, renderType));
 			}
+			if (sleepingBag) {
+				ret.addAll(models.get(ModelPart.SLEEPING_BAG).getQuads(state, side, rand, extraData, renderType));
+			}
 
 			return ret;
 		}
 
 		private void setPropertiesFromModelData(ModelData extraData) {
+			sleepingBag = Boolean.TRUE.equals(extraData.get(HAS_SLEEPING_BAG));
 			tankLeft = extraData.has(HAS_TANK_LEFT) && extraData.get(HAS_TANK_LEFT);
 			leftTankRenderInfo = extraData.get(LEFT_TANK_RENDER_INFO);
 			tankRight = extraData.has(HAS_TANK_RIGHT) && extraData.get(HAS_TANK_RIGHT);
@@ -965,9 +968,49 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 			}
 
 			lastContext = transformType;
-			itemTransforms.getTransform(transformType).apply(applyLeftHandTransform, poseStack);
+			ItemTransform transform = itemTransforms.getTransform(transformType);
+			if (transformType == ItemDisplayContext.GUI && sleepingBag) {
+				transform = getRolledGuiTransform(transform);
+			}
+			transform.apply(applyLeftHandTransform, poseStack);
 
 			return this;
+		}
+
+		private ItemTransform getRolledGuiTransform(ItemTransform transform) {
+			int variant = (tankLeft ? 1 : 0) | (tankRight ? 2 : 0) | (battery ? 4 : 0);
+			ItemTransform fitted = rolledGuiTransforms[variant];
+			if (fitted == null) {
+				RandomSource random = RandomSource.create(42);
+				List<BakedQuad> plainQuads = new ArrayList<>();
+				addGuiFitPart(plainQuads, ModelPart.BASE, random);
+				addGuiFitPart(plainQuads, ModelPart.STRAPS, random);
+				addGuiFitPart(plainQuads, tankLeft ? ModelPart.LEFT_TANK : ModelPart.LEFT_POUCH, random);
+				addGuiFitPart(plainQuads, tankRight ? ModelPart.RIGHT_TANK : ModelPart.RIGHT_POUCH, random);
+				addGuiFitPart(plainQuads, battery ? ModelPart.BATTERY : ModelPart.FRONT_POUCH, random);
+				if (tankLeft) {
+					addGuiFitPart(plainQuads, ModelPart.LEFT_TANK_FLUID, random);
+				}
+				if (tankRight) {
+					addGuiFitPart(plainQuads, ModelPart.RIGHT_TANK_FLUID, random);
+				}
+				if (battery) {
+					addGuiFitPart(plainQuads, ModelPart.BATTERY_CHARGE, random);
+				}
+				List<BakedQuad> bagQuads = new ArrayList<>();
+				addGuiFitPart(bagQuads, ModelPart.SLEEPING_BAG, random);
+				fitted = BackpackGuiTransform.fit(transform, plainQuads, bagQuads);
+				rolledGuiTransforms[variant] = fitted;
+			}
+			return fitted;
+		}
+
+		private void addGuiFitPart(List<BakedQuad> quads, ModelPart part, RandomSource random) {
+			BakedModel model = models.get(part);
+			quads.addAll(model.getQuads(null, null, random, ModelData.EMPTY, null));
+			for (Direction side : Direction.values()) {
+				quads.addAll(model.getQuads(null, side, random, ModelData.EMPTY, null));
+			}
 		}
 
 		@SuppressWarnings("deprecation")
@@ -981,6 +1024,7 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 			return level.getBlockEntity(pos, ModBlocks.BACKPACK_TILE_TYPE.get()).map(backpackBlockEntity -> {
 				ModelData.Builder modelDataBuilder = modelData.derive();
 				RenderInfo renderInfo = backpackBlockEntity.getBackpackWrapper().getRenderInfo();
+				modelDataBuilder.with(HAS_SLEEPING_BAG, SleepingBagService.hasRolledBag(renderInfo));
 				Map<TankPosition, IRenderedTankUpgrade.TankRenderInfo> tankRenderInfos = renderInfo.getTankRenderInfos();
 				tankRenderInfos.forEach((tankPos, tankInfo) -> {
 					if (tankPos == TankPosition.LEFT) {
@@ -1107,6 +1151,7 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 			backpackModel.battery = false;
 			backpackModel.batteryRenderInfo = null;
 			RenderInfo renderInfo = BackpackRenderInfo.fromPhysicalStack(stack);
+			backpackModel.sleepingBag = SleepingBagService.hasRolledBag(renderInfo);
 			Map<TankPosition, IRenderedTankUpgrade.TankRenderInfo> tankRenderInfos = renderInfo.getTankRenderInfos();
 			tankRenderInfos.forEach((pos, info) -> {
 				if (pos == TankPosition.LEFT) {
@@ -1140,6 +1185,6 @@ public class BackpackDynamicModel implements IUnbakedGeometry<BackpackDynamicMod
 	}
 
 	private enum ModelPart {
-		BASE, BATTERY, FRONT_POUCH, LEFT_POUCH, LEFT_TANK, RIGHT_POUCH, RIGHT_TANK, STRAPS, LEFT_TANK_FLUID, RIGHT_TANK_FLUID, BATTERY_CHARGE, DISPLAY_ITEM
+		BASE, BATTERY, FRONT_POUCH, LEFT_POUCH, LEFT_TANK, RIGHT_POUCH, RIGHT_TANK, STRAPS, LEFT_TANK_FLUID, RIGHT_TANK_FLUID, BATTERY_CHARGE, DISPLAY_ITEM, SLEEPING_BAG
 	}
 }

@@ -1,0 +1,10 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "sophisticatedcore:item_enabled",
+      "itemRegistryName": "sophisticatedbackpacks:sleeping_upgrade"
+    }
+  ],
+  "type": "sophisticatedbackpacks:sleeping_upgrade_dye",
+  "category": "misc"
+}

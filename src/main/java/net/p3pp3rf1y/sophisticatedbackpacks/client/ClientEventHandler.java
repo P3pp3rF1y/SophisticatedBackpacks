@@ -12,6 +12,7 @@ import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -36,6 +37,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.BlockPickPayload;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.RequestPlayerSettingsPayload;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlock;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ClientLinkedStorageContents;
 
 import java.util.Map;
@@ -64,8 +66,32 @@ public class ClientEventHandler {
 		eventBus.addListener(ClientEventHandler::onPlayerLoggingIn);
 		eventBus.addListener(ClientEventHandler::onPlayerLoggingOut);
 		eventBus.addListener(ClientEventHandler::renderLevelStage);
+		eventBus.addListener(ClientEventHandler::renderSleepingPlayer);
+		eventBus.addListener(ClientEventHandler::finishSleepingPlayer);
 		eventBus.addListener(BackpackStorage::onClientWorldLoad);
 		eventBus.addListener(BackpackTemplateStorage::onClientWorldLoad);
+	}
+
+	private static boolean usesSleepingBag(Player player) {
+		return player.isSleeping()
+				&& player.getSleepingPos().filter(pos -> player.level().getBlockState(pos).getBlock() instanceof SleepingBagBlock).isPresent();
+	}
+
+	private static void renderSleepingPlayer(RenderPlayerEvent.Pre event) {
+		if (usesSleepingBag(event.getEntity())) {
+			event.getPoseStack().translate(0, getSleepingBagRenderOffset(event.getEntity(), event.getPartialTick()), 0);
+		}
+	}
+
+	private static void finishSleepingPlayer(RenderPlayerEvent.Post event) {
+		if (usesSleepingBag(event.getEntity())) {
+			event.getPoseStack().translate(0, -getSleepingBagRenderOffset(event.getEntity(), event.getPartialTick()), 0);
+		}
+	}
+
+	static double getSleepingBagRenderOffset(Player player, float partialTick) {
+		double renderedY = Mth.lerp(partialTick, player.yo, player.getY());
+		return player.getSleepingPos().map(pos -> pos.getY() + 4.0 / 16 - renderedY).orElse(0.0);
 	}
 
 	private static void onPlayerLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {

@@ -12,6 +12,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlock;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 
 import java.util.function.Supplier;
 
@@ -29,6 +32,10 @@ public class ModBlocks {
 	public static final Supplier<BackpackBlock> GOLD_BACKPACK = BLOCKS.register("gold_backpack", () -> new BackpackBlock());
 	public static final Supplier<BackpackBlock> DIAMOND_BACKPACK = BLOCKS.register("diamond_backpack", () -> new BackpackBlock());
 	public static final Supplier<BackpackBlock> NETHERITE_BACKPACK = BLOCKS.register("netherite_backpack", () -> new BackpackBlock(1200));
+	public static final Supplier<SleepingBagBlock> SLEEPING_BAG = BLOCKS.register("sleeping_bag", SleepingBagBlock::new);
+	@SuppressWarnings("ConstantConditions") // no datafixer type needed
+	public static final Supplier<BlockEntityType<SleepingBagBlockEntity>> SLEEPING_BAG_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("sleeping_bag",
+			() -> BlockEntityType.Builder.of(SleepingBagBlockEntity::new, SLEEPING_BAG.get()).build(null));
 
 	@SuppressWarnings("ConstantConditions") // no datafixer type needed
 	public static final Supplier<BlockEntityType<BackpackBlockEntity>> BACKPACK_TILE_TYPE = BLOCK_ENTITY_TYPES.register("backpack",
@@ -39,6 +46,7 @@ public class ModBlocks {
 		BLOCKS.register(modBus);
 		BLOCK_ENTITY_TYPES.register(modBus);
 		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BackpackBlock::playerInteract);
+		SleepingBagService.registerEvents();
 		modBus.addListener(ModBlocks::registerCapabilities);
 	}
 

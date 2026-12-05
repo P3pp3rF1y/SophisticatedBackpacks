@@ -1,0 +1,67 @@
+package net.p3pp3rf1y.sophisticatedbackpacks.crafting;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.DyeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingBookCategory;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CustomRecipe;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.level.Level;
+import net.p3pp3rf1y.sophisticatedbackpacks.init.ModDataComponents;
+import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeItem;
+import net.p3pp3rf1y.sophisticatedcore.util.ColorHelper;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class SleepingUpgradeDyeRecipe extends CustomRecipe {
+	public SleepingUpgradeDyeRecipe(CraftingBookCategory category) {
+		super(category);
+	}
+
+	@Override
+	public boolean matches(CraftingInput input, Level level) {
+		return !assemble(input, level.registryAccess()).isEmpty();
+	}
+
+	@Override
+	public ItemStack assemble(CraftingInput input, HolderLookup.Provider registries) {
+		ItemStack upgrade = ItemStack.EMPTY;
+		List<DyeColor> dyes = new ArrayList<>();
+		for (int slot = 0; slot < input.size(); slot++) {
+			ItemStack stack = input.getItem(slot);
+			if (stack.isEmpty()) {
+				continue;
+			}
+			if (stack.getItem() instanceof SleepingUpgradeItem && !stack.has(ModDataComponents.SLEEPING_BAG_DEPLOYMENT)) {
+				if (!upgrade.isEmpty()) {
+					return ItemStack.EMPTY;
+				}
+				upgrade = stack;
+			} else if (stack.getItem() instanceof DyeItem dye) {
+				dyes.add(dye.getDyeColor());
+			} else {
+				return ItemStack.EMPTY;
+			}
+		}
+		if (upgrade.isEmpty() || dyes.isEmpty()) {
+			return ItemStack.EMPTY;
+		}
+		ItemStack result = upgrade.copyWithCount(1);
+		SleepingUpgradeItem.setColor(result, ColorHelper.calculateColor(upgrade.getOrDefault(ModDataComponents.SLEEPING_BAG_COLOR, -1), -1, dyes));
+		return result;
+	}
+
+	@Override
+	public boolean canCraftInDimensions(int width, int height) {
+		return width * height >= 2;
+	}
+
+	@Override
+	public RecipeSerializer<?> getSerializer() {
+		return ModItems.SLEEPING_DYE_RECIPE_SERIALIZER.get();
+	}
+}

@@ -23,7 +23,10 @@ public class CuriosCompat implements ICompat {
 		PlayerInventoryProvider.get().addPlayerInventoryHandler(CompatModIds.CURIOS, this::getCurioTags,
 				(player, identifier) -> getFromCuriosSlotStackHandler(player, identifier, ICurioStacksHandler::getSlots, 0),
 				(player, identifier, slot) -> getFromCuriosSlotStackHandler(player, identifier, sh -> sh.getStacks().getStackInSlot(slot), ItemStack.EMPTY),
-				false, true, true, true);
+				false, true, true, true,
+				(player, identifier, slot, stack) -> getFromCuriosSlotStackHandler(player, identifier,
+						sh -> slot < sh.getSlots() && sh.getStacks().getStackInSlot(slot).isEmpty() && sh.getStacks().insertItem(slot, stack, false).isEmpty(),
+						false));
 	}
 
 	private final Set<String> backpackCurioIdentifiers = new CopyOnWriteArraySet<>();

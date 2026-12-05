@@ -16,6 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackPickupSlot;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackLinkedStorageResolver;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
@@ -228,6 +229,10 @@ public abstract class BackpackContext {
 			this.identifier = identifier;
 			this.backpackSlotIndex = backpackSlotIndex;
 			this.openFromInventory = openFromInventory;
+		}
+
+		public BackpackPickupSlot getPickupSlot(Player player) {
+			return new BackpackPickupSlot(player.getUUID(), handlerName, identifier, backpackSlotIndex);
 		}
 
 		@Override
