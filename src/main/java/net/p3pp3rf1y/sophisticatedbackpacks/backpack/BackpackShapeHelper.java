@@ -14,18 +14,21 @@ public final class BackpackShapeHelper {
 	}
 
 	public enum Part {
-		BASE, BATTERY, FRONT_POUCH, LEFT_POUCH, LEFT_TANK, RIGHT_POUCH, RIGHT_TANK
+		BASE, BATTERY, FRONT_POUCH, LEFT_POUCH, LEFT_TANK, RIGHT_POUCH, RIGHT_TANK, SLEEPING_BAG
 	}
 
-	public record ShapeKey(Direction direction, boolean leftTank, boolean rightTank, boolean battery) {
-		public static ShapeKey of(Direction direction, boolean leftTank, boolean rightTank, boolean battery) {
-			return new ShapeKey(direction, leftTank, rightTank, battery);
+	public record ShapeKey(Direction direction, boolean leftTank, boolean rightTank, boolean battery, boolean sleepingBag) {
+		public static ShapeKey of(Direction direction, boolean leftTank, boolean rightTank, boolean battery, boolean sleepingBag) {
+			return new ShapeKey(direction, leftTank, rightTank, battery, sleepingBag);
 		}
 	}
 
 	public static VoxelShape composeAndRotate(ShapeKey key, Function<Part, VoxelShape> partLookup) {
 		VoxelShape composed = or(Stream.of(partLookup.apply(Part.BASE), partLookup.apply(key.leftTank ? Part.LEFT_TANK : Part.LEFT_POUCH),
 				partLookup.apply(key.rightTank ? Part.RIGHT_TANK : Part.RIGHT_POUCH), partLookup.apply(key.battery ? Part.BATTERY : Part.FRONT_POUCH)));
+		if (key.sleepingBag) {
+			composed = Shapes.or(composed, partLookup.apply(Part.SLEEPING_BAG));
+		}
 		return rotateHorizontalFromNorth(composed, key.direction).optimize();
 	}
 

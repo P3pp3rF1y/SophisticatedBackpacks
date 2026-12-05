@@ -8,4 +8,5 @@ public class CompatModIds {
 	public static final String QUARK = "quark";
 	public static final String CHIPPED = "chipped";
 	public static final String ACCESSORIES = "accessories";
+	public static final String COMFORTS = "comforts";
 }

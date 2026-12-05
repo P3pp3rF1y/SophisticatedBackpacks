@@ -1,0 +1,17 @@
+{
+  "type": "forge:conditional",
+  "recipes": [
+    {
+      "conditions": [
+        {
+          "type": "sophisticatedcore:item_enabled",
+          "itemRegistryName": "sophisticatedbackpacks:sleeping_upgrade"
+        }
+      ],
+      "recipe": {
+        "type": "sophisticatedbackpacks:sleeping_upgrade_dye",
+        "category": "misc"
+      }
+    }
+  ]
+}

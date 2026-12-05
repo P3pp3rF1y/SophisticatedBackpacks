@@ -36,7 +36,7 @@ public class BackpackTierUpgradeRecipesMaker {
 
 	private static <T extends CraftingRecipe, U extends PropertyBasedSubtypeInterpreter> BackpackTierUpgradeDisplayRecipe createDisplayRecipe(T recipe,
 			Function<ItemStack, Optional<U>> getSubtypeInterpreter) {
-		CraftingContainer craftingInventory = createCraftingInventory();
+		CraftingContainer craftingInventory = createCraftingInventory(3, 3);
 		int backpackIngredientIndex = findBackpackIngredientIndex(recipe.getIngredients());
 		NonNullList<Ingredient> ingredientsCopy = copyIngredients(recipe.getIngredients());
 		Map<String, BackpackTierUpgradeVariantPair> variantPairs = new LinkedHashMap<>();
@@ -55,7 +55,7 @@ public class BackpackTierUpgradeRecipesMaker {
 				List.copyOf(variantPairs.values()));
 	}
 
-	private static CraftingContainer createCraftingInventory() {
+	static CraftingContainer createCraftingInventory(int width, int height) {
 		return new TransientCraftingContainer(new AbstractContainerMenu(null, -1) {
 			@Override
 			public ItemStack quickMoveStack(Player player, int index) {
@@ -65,7 +65,7 @@ public class BackpackTierUpgradeRecipesMaker {
 			public boolean stillValid(Player playerIn) {
 				return false;
 			}
-		}, 3, 3);
+		}, width, height);
 	}
 
 	private static NonNullList<Ingredient> copyIngredients(NonNullList<Ingredient> ingredients) {

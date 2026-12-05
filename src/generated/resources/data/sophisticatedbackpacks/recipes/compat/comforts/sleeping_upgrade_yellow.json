@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "comforts"
+    },
+    {
+      "type": "sophisticatedcore:item_enabled",
+      "itemRegistryName": "sophisticatedbackpacks:sleeping_upgrade"
+    }
+  ],
+  "group": "sophisticatedbackpacks:sleeping_upgrade_from_comforts",
+  "ingredients": [
+    {
+      "item": "sophisticatedbackpacks:upgrade_base"
+    },
+    {
+      "item": "comforts:sleeping_bag_yellow"
+    }
+  ],
+  "result": {
+    "item": "sophisticatedbackpacks:sleeping_upgrade",
+    "nbt": "{sleepingBagColor:16701501}"
+  }
+}

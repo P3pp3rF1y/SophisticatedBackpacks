@@ -45,7 +45,14 @@ public class AccessoriesCompat implements ICompat {
 		PlayerInventoryProvider.get().addPlayerInventoryHandler(CompatModIds.ACCESSORIES, this::getAccessoriesSlotTags,
 				(player, identifier) -> getFromAccessoriesStorage(player, identifier, AccessoriesContainer::getSize, 0),
 				(player, identifier, slot) -> getFromAccessoriesStorage(player, identifier, storage -> storage.getAccessories().getItem(slot), ItemStack.EMPTY),
-				false, true, true, true);
+				false, true, true, true, (player, identifier, slot, stack) -> getFromAccessoriesStorage(player, identifier, storage -> {
+					if (slot >= storage.getSize() || storage.slotType() == null || !AccessoriesAPI.canInsertIntoSlot(stack, storage.createReference(slot))
+							|| !storage.getAccessories().getItem(slot).isEmpty()) {
+						return false;
+					}
+					storage.getAccessories().setItem(slot, stack);
+					return true;
+				}, false));
 	}
 
 	private Set<String> getAccessoriesSlotTags(Player player) {

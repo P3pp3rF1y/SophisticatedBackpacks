@@ -15,6 +15,7 @@ import net.minecraftforge.common.util.LazyOptional;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.api.CapabilityBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackPickupSlot;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackLinkedStorageResolver;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.LinkedStorageBackpackWrapper;
@@ -350,6 +351,10 @@ public abstract class BackpackContext {
 		@Override
 		public int getBackpackSlotIndex() {
 			return backpackSlotIndex;
+		}
+
+		public BackpackPickupSlot getPickupSlot(Player player) {
+			return new BackpackPickupSlot(player.getUUID(), handlerName, identifier, backpackSlotIndex);
 		}
 
 		@Override

@@ -1,27 +1,46 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.data;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import net.minecraft.advancements.critereon.InventoryChangeTrigger;
 import net.minecraft.advancements.critereon.ItemPredicate;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.Tags;
+import net.minecraftforge.common.crafting.ConditionalRecipe;
+import net.minecraftforge.common.crafting.CraftingHelper;
+import net.minecraftforge.common.crafting.conditions.ICondition;
 import net.minecraftforge.common.crafting.conditions.ModLoadedCondition;
+import net.minecraftforge.fml.ModList;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.compat.chipped.ChippedCompat;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeItem;
 import net.p3pp3rf1y.sophisticatedcore.compat.CompatModIds;
 import net.p3pp3rf1y.sophisticatedcore.compat.chipped.BlockTransformationUpgradeItem;
+import net.p3pp3rf1y.sophisticatedcore.crafting.ItemEnabledCondition;
 import net.p3pp3rf1y.sophisticatedcore.crafting.ShapeBasedRecipeBuilder;
+import net.p3pp3rf1y.sophisticatedcore.crafting.ShapelessBasedRecipeBuilder;
 import net.p3pp3rf1y.sophisticatedcore.init.ModRecipes;
+import net.p3pp3rf1y.sophisticatedcore.util.ColorHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.RegistryHelper;
 
+import javax.annotation.Nullable;
+
+import java.util.List;
 import java.util.function.Consumer;
+
+import static net.p3pp3rf1y.sophisticatedbackpacks.compat.CompatModIds.COMFORTS;
 
 @SuppressWarnings("PMD.UnnecessaryImport")
 public class SBPRecipeProvider extends RecipeProvider {
@@ -39,6 +58,17 @@ public class SBPRecipeProvider extends RecipeProvider {
 				.save(consumer);
 
 		SpecialRecipeBuilder.special(ModItems.BACKPACK_DYE_RECIPE_SERIALIZER.get()).save(consumer, SophisticatedBackpacks.getRegistryName("backpack_dye"));
+		ResourceLocation sleepingDyeId = SophisticatedBackpacks.getRL("sleeping_upgrade_dye");
+		ItemEnabledCondition sleepingUpgradeEnabled = new ItemEnabledCondition(ModItems.SLEEPING_UPGRADE.get());
+		ConditionalRecipe.builder().addCondition(sleepingUpgradeEnabled)
+				.addRecipe(output -> SpecialRecipeBuilder.special(ModItems.SLEEPING_DYE_RECIPE_SERIALIZER.get()).save(output, sleepingDyeId.toString()))
+				.build(consumer, sleepingDyeId);
+		ShapeBasedRecipeBuilder.shaped(ModItems.SLEEPING_UPGRADE.get(), ModItems.SLEEPING_UPGRADE_RECIPE_SERIALIZER.get()).pattern("WWW").pattern(" B ")
+				.define('W', ItemTags.WOOL).define('B', ModItems.UPGRADE_BASE.get()).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get()))
+				.save(recipe -> consumer.accept(new ConditionalUnlock(recipe, List.of(sleepingUpgradeEnabled))));
+		if (ModList.get().isLoaded(COMFORTS)) {
+			addComfortsSleepingUpgradeRecipes(consumer, sleepingUpgradeEnabled);
+		}
 
 		ShapeBasedRecipeBuilder.shaped(ModItems.DIAMOND_BACKPACK.get(), ModItems.BACKPACK_UPGRADE_RECIPE_SERIALIZER.get()).pattern("DDD").pattern("DBD")
 				.pattern("DDD").define('D', Tags.Items.GEMS_DIAMOND).define('B', ModItems.GOLD_BACKPACK.get())
@@ -354,6 +384,56 @@ public class SBPRecipeProvider extends RecipeProvider {
 				.save(consumer, RegistryHelper.getItemKey(ModItems.NETHERITE_BACKPACK.get()));
 
 		addChippedUpgradeRecipes(consumer);
+	}
+
+	private static void addComfortsSleepingUpgradeRecipes(Consumer<FinishedRecipe> consumer, ItemEnabledCondition sleepingUpgradeEnabled) {
+		ModLoadedCondition comfortsLoaded = new ModLoadedCondition(COMFORTS);
+		for (DyeColor dye : DyeColor.values()) {
+			ResourceLocation bagId = new ResourceLocation(COMFORTS, "sleeping_bag_" + dye.getName());
+			Item bag = BuiltInRegistries.ITEM.getOptional(bagId).orElseThrow(() -> new IllegalStateException("Missing Comforts item " + bagId));
+			ItemStack result = new ItemStack(ModItems.SLEEPING_UPGRADE.get());
+			SleepingUpgradeItem.setColor(result, ColorHelper.getColor(dye.getTextureDiffuseColors()));
+			ShapelessBasedRecipeBuilder.shapeless(result).requires(ModItems.UPGRADE_BASE.get()).requires(bag)
+					.group(SophisticatedBackpacks.getRegistryName("sleeping_upgrade_from_comforts")).condition(comfortsLoaded)
+					.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get()))
+					.save(recipe -> consumer.accept(new ConditionalUnlock(recipe, List.of(comfortsLoaded, sleepingUpgradeEnabled))),
+							SophisticatedBackpacks.getRL("compat/comforts/sleeping_upgrade_" + dye.getName()));
+		}
+	}
+
+	private record ConditionalUnlock(FinishedRecipe recipe, List<ICondition> conditions) implements FinishedRecipe {
+		@Override
+		public void serializeRecipeData(JsonObject json) {
+			recipe.serializeRecipeData(json);
+		}
+
+		@Override
+		public ResourceLocation getId() {
+			return recipe.getId();
+		}
+
+		@Override
+		public RecipeSerializer<?> getType() {
+			return recipe.getType();
+		}
+
+		@Override
+		@Nullable
+		public JsonObject serializeAdvancement() {
+			JsonObject advancement = recipe.serializeAdvancement();
+			if (advancement != null) {
+				JsonArray serialized = new JsonArray();
+				conditions.forEach(condition -> serialized.add(CraftingHelper.serialize(condition)));
+				advancement.add("conditions", serialized);
+			}
+			return advancement;
+		}
+
+		@Override
+		@Nullable
+		public ResourceLocation getAdvancementId() {
+			return recipe.getAdvancementId();
+		}
 	}
 
 	private static void addChippedUpgradeRecipes(Consumer<FinishedRecipe> consumer) {

@@ -5,7 +5,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraftforge.network.NetworkEvent;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackPickupSlot;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackLinkedStorageResolver;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.InventoryInteractionHelper;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
 
@@ -38,13 +45,35 @@ public class InventoryInteractionMessage {
 	}
 
 	private static void handleMessage(InventoryInteractionMessage msg, @Nullable ServerPlayer sender) {
-		if (sender == null) {
+		if (sender == null || !sender.level().hasChunkAt(msg.pos) || !sender.canReach(msg.pos, 0)) {
 			return;
 		}
-		PlayerInventoryProvider.get().runOnBackpacks(sender, (backpack, inventoryName, identifier, slot) -> {
-			InventoryInteractionHelper.tryInventoryInteraction(msg.pos, sender.level(), backpack, msg.face, sender);
-			sender.swing(InteractionHand.MAIN_HAND, true);
+		boolean foundCarriedBackpack = PlayerInventoryProvider.get().runUntilBackpackHandled(sender, (backpack, inventoryName, identifier, slot) -> {
+			if (InventoryInteractionHelper.tryInventoryInteraction(msg.pos, sender.level(), backpack, msg.face, sender)
+					|| msg.tryPlaceOrPackSleepingBag(sender, new BackpackPickupSlot(sender.getUUID(), inventoryName, identifier, slot))) {
+				sender.swing(InteractionHand.MAIN_HAND, true);
+			}
 			return true;
-		});
+		}, false);
+		if (!foundCarriedBackpack && msg.tryPlaceOrPackSleepingBag(sender, null)) {
+			sender.swing(InteractionHand.MAIN_HAND, true);
+		}
+	}
+
+	private boolean tryPlaceOrPackSleepingBag(ServerPlayer player, @Nullable BackpackPickupSlot source) {
+		HitResult target = player.pick(player.getBlockReach(), 1, false);
+		if (!(target instanceof BlockHitResult hit) || target.getType() != HitResult.Type.BLOCK || !hit.getBlockPos().equals(pos)
+				|| hit.getDirection() != face) {
+			return false;
+		}
+		if (SleepingBagService.tryPackDeploymentAt(player, pos)) {
+			return true;
+		}
+		if (source == null || !SleepingBagService.isSimpleTerrain(player.level(), pos)) {
+			return false;
+		}
+		ItemStack backpack = source.getStack(player);
+		return !backpack.isEmpty() && SleepingBagService.getUpgrade(BackpackLinkedStorageResolver.resolveForGlobalUpgradeProcessing(player.level(), backpack))
+				.filter(SleepingUpgradeWrapper::isKeyInteractionEnabled).isPresent() && SleepingBagService.deployCarried(player, source, hit);
 	}
 }

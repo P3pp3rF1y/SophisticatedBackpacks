@@ -53,6 +53,8 @@ import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackSettingsContainer
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackDyeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BasicBackpackRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeDyeRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SmithingBackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.data.CopyBackpackDataFunction;
 import net.p3pp3rf1y.sophisticatedbackpacks.data.SBLootEnabledCondition;
@@ -81,6 +83,10 @@ import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.refill.RefillUpgradeWrapper
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.restock.RestockUpgradeItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.restock.RestockUpgradeTab;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.restock.RestockUpgradeWrapper;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeContainer;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeTab;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing.SmithingUpgradeContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing.SmithingUpgradeItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing.SmithingUpgradeTab;
@@ -306,6 +312,8 @@ public class ModItems {
 	public static final RegistryObject<XpPumpUpgradeItem> XP_PUMP_UPGRADE = ITEMS.register("xp_pump_upgrade",
 			() -> new XpPumpUpgradeItem(Config.SERVER.xpPumpUpgrade, Config.SERVER.maxUpgradesPerStorage));
 	public static final RegistryObject<AnvilUpgradeItem> ANVIL_UPGRADE = ITEMS.register("anvil_upgrade", AnvilUpgradeItem::new);
+	public static final RegistryObject<SleepingUpgradeItem> SLEEPING_UPGRADE = ITEMS.register("sleeping_upgrade", SleepingUpgradeItem::new);
+	public static final RegistryObject<Item> SLEEPING_BAG_PREVIEW = ITEMS.register("sleeping_bag_preview", () -> new Item(new Item.Properties()));
 	public static final RegistryObject<SmithingUpgradeItem> SMITHING_UPGRADE = ITEMS.register("smithing_upgrade", SmithingUpgradeItem::new);
 	public static final RegistryObject<InfinityUpgradeItem> INFINITY_UPGRADE = ITEMS.register("infinity_upgrade",
 			() -> new InfinityUpgradeItem(Config.SERVER.maxUpgradesPerStorage, true));
@@ -344,6 +352,10 @@ public class ModItems {
 
 	public static final RegistryObject<SimpleCraftingRecipeSerializer<?>> BACKPACK_DYE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("backpack_dye",
 			() -> new SimpleCraftingRecipeSerializer<>(BackpackDyeRecipe::new));
+	public static final RegistryObject<RecipeSerializer<?>> SLEEPING_UPGRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("sleeping_upgrade",
+			SleepingUpgradeRecipe.Serializer::new);
+	public static final RegistryObject<SimpleCraftingRecipeSerializer<?>> SLEEPING_DYE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("sleeping_upgrade_dye",
+			() -> new SimpleCraftingRecipeSerializer<>(SleepingUpgradeDyeRecipe::new));
 	public static final RegistryObject<RecipeSerializer<?>> BACKPACK_UPGRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("backpack_upgrade",
 			BackpackUpgradeRecipe.Serializer::new);
 	public static final RegistryObject<RecipeSerializer<?>> SMITHING_BACKPACK_UPGRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS
@@ -440,6 +452,8 @@ public class ModItems {
 	private static final UpgradeContainerType<XpPumpUpgradeWrapper, XpPumpUpgradeContainer> XP_PUMP_TYPE = new UpgradeContainerType<>(
 			XpPumpUpgradeContainer::new);
 	private static final UpgradeContainerType<AnvilUpgradeWrapper, AnvilUpgradeContainer> ANVIL_TYPE = new UpgradeContainerType<>(AnvilUpgradeContainer::new);
+	private static final UpgradeContainerType<SleepingUpgradeWrapper, SleepingUpgradeContainer> SLEEPING_TYPE = new UpgradeContainerType<>(
+			SleepingUpgradeContainer::new);
 	public static final UpgradeContainerType<SmithingUpgradeWrapper, SmithingUpgradeContainer> SMITHING_TYPE = new UpgradeContainerType<>(
 			SmithingUpgradeContainer::new);
 	public static final UpgradeContainerType<AlchemyUpgradeWrapper, AlchemyUpgradeContainer> ALCHEMY_TYPE = new UpgradeContainerType<>(
@@ -488,6 +502,7 @@ public class ModItems {
 		UpgradeContainerRegistry.register(ADVANCED_PUMP_UPGRADE.getId(), ADVANCED_PUMP_TYPE);
 		UpgradeContainerRegistry.register(XP_PUMP_UPGRADE.getId(), XP_PUMP_TYPE);
 		UpgradeContainerRegistry.register(ANVIL_UPGRADE.getId(), ANVIL_TYPE);
+		UpgradeContainerRegistry.register(SLEEPING_UPGRADE.getId(), SLEEPING_TYPE);
 		UpgradeContainerRegistry.register(SMITHING_UPGRADE.getId(), SMITHING_TYPE);
 		UpgradeContainerRegistry.register(ALCHEMY_UPGRADE.getId(), ALCHEMY_TYPE);
 		UpgradeContainerRegistry.register(ADVANCED_ALCHEMY_UPGRADE.getId(), ADVANCED_ALCHEMY_TYPE);
@@ -575,6 +590,7 @@ public class ModItems {
 			UpgradeGuiManager.registerTab(XP_PUMP_TYPE, (XpPumpUpgradeContainer upgradeContainer, Position position,
 					StorageScreenBase<?> screen) -> new XpPumpUpgradeTab(upgradeContainer, position, screen, Config.SERVER.xpPumpUpgrade.mendingOn.get()));
 			UpgradeGuiManager.registerTab(ANVIL_TYPE, AnvilUpgradeTab::new);
+			UpgradeGuiManager.registerTab(SLEEPING_TYPE, SleepingUpgradeTab::new);
 			UpgradeGuiManager.registerTab(ModItems.SMITHING_TYPE, SmithingUpgradeTab::new);
 			UpgradeGuiManager.registerTab(ALCHEMY_TYPE, AlchemyUpgradeTab.Basic::new);
 			UpgradeGuiManager.registerTab(ADVANCED_ALCHEMY_TYPE, AlchemyUpgradeTab.Advanced::new);

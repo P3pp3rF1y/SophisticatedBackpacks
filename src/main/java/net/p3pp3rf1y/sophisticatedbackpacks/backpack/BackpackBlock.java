@@ -39,7 +39,6 @@ import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
@@ -48,22 +47,22 @@ import net.minecraftforge.fluids.FluidActionResult;
 import net.minecraftforge.fluids.FluidType;
 import net.minecraftforge.fluids.FluidUtil;
 import net.minecraftforge.network.NetworkHooks;
-import net.p3pp3rf1y.sophisticatedbackpacks.api.CapabilityBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.SBPTranslationHelper;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContext;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.everlasting.EverlastingUpgradeItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.api.IUpgradeRenderer;
 import net.p3pp3rf1y.sophisticatedcore.client.render.UpgradeRenderRegistry;
 import net.p3pp3rf1y.sophisticatedcore.controller.IControllableStorage;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.IUpgradeRenderData;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderInfo;
+import net.p3pp3rf1y.sophisticatedcore.renderdata.TankPosition;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.UpgradeRenderDataType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.infinity.InfinityUpgradeItem;
-import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.ServerStorageSoundHandler;
 import net.p3pp3rf1y.sophisticatedcore.util.InventoryHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
 import org.joml.Vector3f;
@@ -76,6 +75,7 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 	public static final BooleanProperty LEFT_TANK = BooleanProperty.create("left_tank");
 	public static final BooleanProperty RIGHT_TANK = BooleanProperty.create("right_tank");
 	public static final BooleanProperty BATTERY = BooleanProperty.create("battery");
+	public static final BooleanProperty SLEEPING_BAG = BooleanProperty.create("sleeping_bag");
 	public static final BooleanProperty OPEN = BlockStateProperties.OPEN;
 
 	public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
@@ -89,7 +89,7 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 		super(Properties.of().mapColor(MapColor.WOOL).noOcclusion().strength(0.8F, explosionResistance).sound(SoundType.WOOL)
 				.pushReaction(PushReaction.DESTROY));
 		registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(WATERLOGGED, false).setValue(LEFT_TANK, false)
-				.setValue(RIGHT_TANK, false).setValue(BATTERY, false).setValue(OPEN, false));
+				.setValue(RIGHT_TANK, false).setValue(BATTERY, false).setValue(OPEN, false).setValue(SLEEPING_BAG, false));
 	}
 
 	@SuppressWarnings("deprecation")
@@ -123,7 +123,13 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-		builder.add(FACING, WATERLOGGED, LEFT_TANK, RIGHT_TANK, BATTERY, OPEN);
+		builder.add(FACING, WATERLOGGED, LEFT_TANK, RIGHT_TANK, BATTERY, OPEN, SLEEPING_BAG);
+	}
+
+	public static BlockState withTankAndBatteryState(BlockState state, RenderInfo renderInfo) {
+		return state.setValue(LEFT_TANK, renderInfo.getTankRenderInfos().containsKey(TankPosition.LEFT))
+				.setValue(RIGHT_TANK, renderInfo.getTankRenderInfos().containsKey(TankPosition.RIGHT))
+				.setValue(BATTERY, renderInfo.getBatteryRenderInfo().isPresent());
 	}
 
 	@Override
@@ -180,13 +186,13 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 
 		ItemStack heldItem = player.getItemInHand(hand);
 		if (player.isShiftKeyDown() && heldItem.isEmpty()) {
-			if (hasPermissionsToPickup(player, pos)) {
-				putInPlayersHandAndRemove(state, level, pos, player, InteractionHand.MAIN_HAND);
-				return InteractionResult.SUCCESS;
-			} else {
-				return InteractionResult.FAIL;
-			}
+			return hasPermissionsToPickup(player, pos) && pickUpBackpack(state, level, pos, player, InteractionHand.MAIN_HAND)
+					? InteractionResult.SUCCESS
+					: InteractionResult.FAIL;
+		}
 
+		if (heldItem.isEmpty() && state.getValue(SLEEPING_BAG) && BackpackShapes.hitsSleepingBag(state.getValue(FACING), pos, hit.getLocation())) {
+			return SleepingBagService.togglePlaced(player, pos, hit.getDirection()) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
 		}
 
 		if (!heldItem.isEmpty() && heldItem.getCapability(ForgeCapabilities.FLUID_HANDLER_ITEM).isPresent()) {
@@ -232,23 +238,38 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 		return WorldHelper.getBlockEntity(world, pos, BackpackBlockEntity.class).map(te -> te.getBackpackWrapper().getDisplayName()).orElse(defaultDisplayName);
 	}
 
-	private static void putInPlayersHandAndRemove(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand) {
-		ItemStack backpack = WorldHelper.getBlockEntity(world, pos, BackpackBlockEntity.class).map(te -> te.getBackpackWrapper().getBackpack())
-				.orElse(ItemStack.EMPTY);
-		stopBackpackSounds(backpack, world, pos);
+	private static boolean pickUpBackpack(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand) {
+		if (!(world.getBlockEntity(pos) instanceof BackpackBlockEntity backpackEntity) || !SleepingBagService.packBackpack(player, pos)) {
+			return false;
+		}
+		ItemStack backpack = backpackEntity.getBackpackWrapper().getBackpack().copy();
+		if (backpack.isEmpty()) {
+			return false;
+		}
+		BackpackItem.stopBackpackSounds(backpack, world, pos);
 
-		player.setItemInHand(hand, backpack.copy());
+		if (!world.removeBlock(pos, false)) {
+			return false;
+		}
 		player.getCooldowns().addCooldown(backpack.getItem(), 5);
-		world.removeBlock(pos, false);
+		if (!backpackEntity.tryReturnBackpackToPickupSlot(player, backpack)) {
+			if (player.getItemInHand(hand).isEmpty()) {
+				player.setItemInHand(hand, backpack);
+			} else if (!player.addItem(backpack)) {
+				player.drop(backpack, false);
+			}
+		}
 
 		SoundType soundType = state.getSoundType();
 		world.playSound(null, pos, soundType.getBreakSound(), SoundSource.BLOCKS, (soundType.getVolume() + 1.0F) / 2.0F, soundType.getPitch() * 0.8F);
+		return true;
 	}
 
 	@SuppressWarnings("deprecation")
 	@Override
 	public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
 		if (!state.is(newState.getBlock())) {
+			SleepingBagService.forcePack(level, pos);
 			WorldHelper.getBlockEntity(level, pos, BackpackBlockEntity.class).ifPresent(IControllableStorage::removeFromController);
 		}
 
@@ -257,13 +278,9 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 
 	@Override
 	public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+		SleepingBagService.forcePack(level, pos);
 		super.playerWillDestroy(level, pos, state, player);
 		WorldHelper.getBlockEntity(level, pos, BackpackBlockEntity.class).ifPresent(IControllableStorage::removeFromController);
-	}
-
-	private static void stopBackpackSounds(ItemStack backpack, Level world, BlockPos pos) {
-		backpack.getCapability(CapabilityBackpackWrapper.getCapabilityInstance()).ifPresent(wrapper -> wrapper.getContentsUuid()
-				.ifPresent(uuid -> ServerStorageSoundHandler.stopPlayingDisc((ServerLevel) world, Vec3.atCenterOf(pos), uuid)));
 	}
 
 	public static void playerInteract(PlayerInteractEvent.RightClickBlock event) {
@@ -292,10 +309,10 @@ public class BackpackBlock extends Block implements EntityBlock, SimpleWaterlogg
 			return;
 		}
 
-		putInPlayersHandAndRemove(state, level, pos, player, player.getMainHandItem().isEmpty() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);
+		boolean pickedUp = pickUpBackpack(state, level, pos, player, player.getMainHandItem().isEmpty() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND);
 
 		event.setCanceled(true);
-		event.setCancellationResult(InteractionResult.SUCCESS);
+		event.setCancellationResult(pickedUp ? InteractionResult.SUCCESS : InteractionResult.FAIL);
 	}
 
 	private static boolean didntInteractWithBackpack(PlayerInteractEvent.RightClickBlock event) {

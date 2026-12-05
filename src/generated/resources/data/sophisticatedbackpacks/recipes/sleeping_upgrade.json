@@ -1,0 +1,24 @@
+{
+  "type": "sophisticatedbackpacks:sleeping_upgrade",
+  "conditions": [
+    {
+      "type": "sophisticatedcore:item_enabled",
+      "itemRegistryName": "sophisticatedbackpacks:sleeping_upgrade"
+    }
+  ],
+  "key": {
+    "B": {
+      "item": "sophisticatedbackpacks:upgrade_base"
+    },
+    "W": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "pattern": [
+    "WWW",
+    " B "
+  ],
+  "result": {
+    "item": "sophisticatedbackpacks:sleeping_upgrade"
+  }
+}

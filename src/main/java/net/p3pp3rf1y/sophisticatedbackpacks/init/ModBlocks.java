@@ -11,6 +11,9 @@ import net.minecraftforge.registries.RegistryObject;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlock;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 
 public class ModBlocks {
 	private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, SophisticatedBackpacks.MOD_ID);
@@ -26,6 +29,11 @@ public class ModBlocks {
 	public static final RegistryObject<BackpackBlock> GOLD_BACKPACK = BLOCKS.register("gold_backpack", BackpackBlock::new);
 	public static final RegistryObject<BackpackBlock> DIAMOND_BACKPACK = BLOCKS.register("diamond_backpack", BackpackBlock::new);
 	public static final RegistryObject<BackpackBlock> NETHERITE_BACKPACK = BLOCKS.register("netherite_backpack", () -> new BackpackBlock(1200));
+	public static final RegistryObject<SleepingBagBlock> SLEEPING_BAG = BLOCKS.register("sleeping_bag", SleepingBagBlock::new);
+
+	@SuppressWarnings("ConstantConditions")
+	public static final RegistryObject<BlockEntityType<SleepingBagBlockEntity>> SLEEPING_BAG_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("sleeping_bag",
+			() -> BlockEntityType.Builder.of(SleepingBagBlockEntity::new, SLEEPING_BAG.get()).build(null));
 
 	@SuppressWarnings("ConstantConditions") // no datafixer type needed
 	public static final RegistryObject<BlockEntityType<BackpackBlockEntity>> BACKPACK_TILE_TYPE = BLOCK_ENTITY_TYPES.register("backpack",
@@ -36,5 +44,6 @@ public class ModBlocks {
 		BLOCKS.register(modBus);
 		BLOCK_ENTITY_TYPES.register(modBus);
 		MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST, BackpackBlock::playerInteract);
+		SleepingBagService.registerEvents();
 	}
 }

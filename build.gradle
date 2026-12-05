@@ -77,6 +77,10 @@ repositories {
     maven { url = "https://modmaven.dev/" }
     maven { url "https://maven.theillusivec4.top/" }
     maven {
+        url = "https://api.modrinth.com/maven"
+        content { includeModule("maven.modrinth", "comforts") }
+    }
+    maven {
         url "https://minecraft.curseforge.com/api/maven/"
         content {
             includeGroup "curse.maven"
@@ -178,6 +182,14 @@ sourceSets.main.resources {
     srcDir 'src/generated/resources'
 }
 
+configurations {
+    localRuntime {
+        canBeConsumed = false
+        canBeResolved = false
+    }
+    runtimeClasspath.extendsFrom(localRuntime)
+}
+
 dependencies {
     minecraft "net.neoforged:forge:${minecraft_version}-${neo_version}"
     annotationProcessor 'org.spongepowered:mixin:0.8.4:processor'
@@ -213,6 +225,7 @@ dependencies {
     runtimeOnly fg.deobf("curse.maven:athena-841890:${athena_cf_file_id}")
     compileOnly fg.deobf("curse.maven:resourcefullib-570073:${resourcefullib_cf_file_id}")
     runtimeOnly fg.deobf("curse.maven:resourcefullib-570073:${resourcefullib_cf_file_id}")
+    localRuntime fg.deobf("maven.modrinth:comforts:${comforts_version}")
     compileOnly fg.deobf("io.wispforest:accessories-neoforge:${accessories_version}") {
         transitive = false
     }

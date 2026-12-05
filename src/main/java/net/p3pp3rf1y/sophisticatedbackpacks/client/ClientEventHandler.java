@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +22,7 @@ import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -38,6 +40,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.client.render.MobCatcherCaptureEffec
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.BlockPickMessage;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.SBPPacketHandler;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlock;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ClientLinkedStorageContents;
 
 import java.util.Map;
@@ -66,6 +69,25 @@ public class ClientEventHandler {
 		eventBus.addListener(ClientEventHandler::onPlayerLoggingOut);
 		eventBus.addListener(ClientEventHandler::renderLevelStage);
 		eventBus.addListener(BackpackStorage::onClientWorldLoad);
+		eventBus.addListener(ClientEventHandler::beginSleepingPlayerRender);
+		eventBus.addListener(ClientEventHandler::endSleepingPlayerRender);
+	}
+
+	private static void beginSleepingPlayerRender(RenderPlayerEvent.Pre event) {
+		event.getPoseStack().translate(0, sleepingBagRenderOffset(event), 0);
+	}
+
+	private static void endSleepingPlayerRender(RenderPlayerEvent.Post event) {
+		event.getPoseStack().translate(0, -sleepingBagRenderOffset(event), 0);
+	}
+
+	private static double sleepingBagRenderOffset(RenderPlayerEvent event) {
+		Player player = event.getEntity();
+		if (!player.isSleeping()) {
+			return 0;
+		}
+		return player.getSleepingPos().filter(pos -> player.level().getBlockState(pos).getBlock() instanceof SleepingBagBlock)
+				.map(pos -> pos.getY() + 0.25 - Mth.lerp(event.getPartialTick(), player.yo, player.getY())).orElse(0d);
 	}
 
 	private static void onPlayerLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {

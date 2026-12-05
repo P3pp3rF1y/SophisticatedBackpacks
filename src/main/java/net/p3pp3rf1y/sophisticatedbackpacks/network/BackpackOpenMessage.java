@@ -65,9 +65,7 @@ public class BackpackOpenMessage {
 
 		if (!msg.handlerName.isEmpty()) {
 			int slotIndex = msg.slotIndex;
-			if (msg.slotIndex == CHEST_SLOT) {
-				slotIndex -= 36;
-			} else if (msg.slotIndex == OFFHAND_SLOT) {
+			if (msg.slotIndex == CHEST_SLOT || msg.slotIndex == OFFHAND_SLOT) {
 				slotIndex = 0;
 			}
 			BackpackContext.Item backpackContext = new BackpackContext.Item(msg.handlerName, msg.identifier, slotIndex,

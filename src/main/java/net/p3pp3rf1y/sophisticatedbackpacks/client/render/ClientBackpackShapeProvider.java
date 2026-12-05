@@ -21,6 +21,7 @@ import static net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock.BATTER
 import static net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock.FACING;
 import static net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock.LEFT_TANK;
 import static net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock.RIGHT_TANK;
+import static net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock.SLEEPING_BAG;
 
 public class ClientBackpackShapeProvider implements BackpackShapes.IShapeProvider {
 	public static final ClientBackpackShapeProvider INSTANCE = new ClientBackpackShapeProvider();
@@ -34,7 +35,8 @@ public class ClientBackpackShapeProvider implements BackpackShapes.IShapeProvide
 
 	@Override
 	public VoxelShape getShape(BlockState state) {
-		return shapeCache.getOrDefault(state, BackpackShapes.getDefaultShapeProvider().getShape(state));
+		VoxelShape shape = shapeCache.get(state);
+		return shape == null ? BackpackShapes.getDefaultShapeProvider().getShape(state) : shape;
 	}
 
 	public void rebuildShapes() {
@@ -66,8 +68,8 @@ public class ClientBackpackShapeProvider implements BackpackShapes.IShapeProvide
 	private VoxelShape computeShapeFromLoadedModel(Minecraft minecraft, BlockState state) {
 		BakedModel model = minecraft.getBlockRenderer().getBlockModel(state);
 		if (model instanceof BackpackDynamicModel.BackpackBakedModel backpackModel) {
-			return backpackModel.getShape(state.getValue(FACING), state.getValue(LEFT_TANK), state.getValue(RIGHT_TANK), state.getValue(BATTERY))
-					.orElseGet(() -> getDefaultShapeWithWarning(state, model));
+			return backpackModel.getShape(state.getValue(FACING), state.getValue(LEFT_TANK), state.getValue(RIGHT_TANK), state.getValue(BATTERY),
+					state.getValue(SLEEPING_BAG)).orElseGet(() -> getDefaultShapeWithWarning(state, model));
 		}
 		return getDefaultShapeWithWarning(state, model);
 	}

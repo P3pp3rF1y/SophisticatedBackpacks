@@ -6,12 +6,15 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
 import mezz.jei.api.helpers.IStackHelper;
+import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 import mezz.jei.api.registration.*;
+import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
@@ -25,22 +28,25 @@ import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackScreen;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackSettingsScreen;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.BackpackRecipeViewerDisplays;
+import net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.DyeRecipesMaker;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SmithingBackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.SettingsScreen;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplaySpec;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayCatalog;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayContext;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.RecipeViewerDisplayCatalog;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.subtypes.PropertyBasedSubtypeInterpreter;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei.*;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.jei.subtypes.JeiSubtypeInterpreter;
-import net.p3pp3rf1y.sophisticatedcore.util.ColorHelper;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 import static net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.subtypes.SubtypeInterpreters.getSubtypeInterpreters;
 
@@ -104,6 +110,26 @@ public class BackpackJeiPlugin implements IModPlugin {
 	public void registerRecipes(IRecipeRegistration registration) {
 		IRecipeViewerDisplayCatalog catalog = getCatalog();
 		registration.addRecipes(RecipeTypes.CRAFTING, catalog.getCraftingRecipes());
+		registration.addRecipes(RecipeTypes.CRAFTING,
+				catalog.getGlobalCraftingDisplays().stream()
+						.filter(view -> view.spec().hasCorrelatedVariants() && !view.spec().replacedRecipeIds().contains(view.spec().id()))
+						.map(view -> view.spec().recipe(view.variants())).toList());
+	}
+
+	@Override
+	public void onRuntimeAvailable(IJeiRuntime runtime) {
+		Set<ResourceLocation> candidateIds = getCatalog().getGlobalCraftingDisplays().stream()
+				.filter(view -> view.spec().hasCorrelatedVariants() && view.variants().stream().anyMatch(variant -> variant.recipeId().isPresent()))
+				.map(view -> view.spec().id()).collect(Collectors.toSet());
+		if (candidateIds.isEmpty()) {
+			return;
+		}
+		IRecipeManager recipeManager = runtime.getRecipeManager();
+		List<CraftingRecipe> recipes = recipeManager.createRecipeLookup(RecipeTypes.CRAFTING).get().toList();
+		Set<ResourceLocation> replacedIds = recipes.stream().filter(recipe -> candidateIds.contains(recipe.getId()))
+				.filter(CraftingDisplaySpec.SpecShapelessRecipe.class::isInstance).map(CraftingDisplaySpec.SpecShapelessRecipe.class::cast)
+				.flatMap(recipe -> recipe.spec().replacedRecipeIds().stream()).collect(Collectors.toSet());
+		recipeManager.hideRecipes(RecipeTypes.CRAFTING, recipes.stream().filter(recipe -> replacedIds.contains(recipe.getId())).toList());
 	}
 
 	@Override
@@ -117,16 +143,11 @@ public class BackpackJeiPlugin implements IModPlugin {
 	@Override
 	public void registerAdvanced(IAdvancedRegistration registration) {
 		registration.addTypedRecipeManagerPlugin(RecipeTypes.CRAFTING, new GroupedCraftingRecipeManagerPlugin(() -> getCatalog().getGroupedCraftingSpecs(),
-				BackpackJeiPlugin::canShowDyeUsagesFor, BackpackJeiPlugin::canShowDyeRecipesFor));
+				DyeRecipesMaker::canShowDyeUsagesFor, DyeRecipesMaker::canShowDyeRecipesFor));
 		registration.addTypedRecipeManagerPlugin(RecipeTypes.CRAFTING,
 				new CraftingDisplayCatalogRecipeManagerPlugin(this::getCatalog, stack -> stack.getItem() instanceof BackpackItem));
 		registration.addTypedRecipeManagerPlugin(RecipeTypes.SMITHING,
 				new SmithingSpecRecipeManagerPlugin(this::getCatalog, BackpackRecipeViewerDisplays::needsSyntheticSmithingDisplay));
-	}
-
-	private static boolean canShowDyeUsagesFor(ItemStack stack) {
-		return stack.getItem() instanceof BackpackItem && (!stack.hasTag() || stack.getTag() == null
-				|| !stack.getTag().contains("clothColor") && !stack.getTag().contains("borderColor") && !stack.getTag().contains("renderInfo"));
 	}
 
 	private IRecipeViewerDisplayCatalog getCatalog() {
@@ -134,25 +155,6 @@ public class BackpackJeiPlugin implements IModPlugin {
 			catalog = createCatalog(getSubtypeInterpreters());
 		}
 		return catalog;
-	}
-
-	private static boolean canShowDyeRecipesFor(ItemStack stack) {
-		if (!stack.is(ModItems.BACKPACK.get())) {
-			return false;
-		}
-
-		int mainColor = BackpackItem.getMainColor(stack);
-		int accentColor = BackpackItem.getAccentColor(stack);
-		return mainColor == accentColor && isDyeColor(mainColor);
-	}
-
-	private static boolean isDyeColor(int color) {
-		for (DyeColor dyeColor : DyeColor.values()) {
-			if (ColorHelper.getColor(dyeColor.getTextureDiffuseColors()) == color) {
-				return true;
-			}
-		}
-		return false;
 	}
 
 	private void onRecipesUpdated(RecipesUpdatedEvent event) {
@@ -176,6 +178,7 @@ public class BackpackJeiPlugin implements IModPlugin {
 
 	@Override
 	public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+		CorrelatedCraftingJeiTransfer.registerVanillaHandler(registration, CraftingMenu.class, MenuType.CRAFTING, 1, 10);
 		IRecipeTransferHandlerHelper handlerHelper = registration.getTransferHelper();
 		IStackHelper stackHelper = registration.getJeiHelpers().getStackHelper();
 		registration.addRecipeTransferHandler(new JeiCraftingContainerRecipeTransferHandlerBase<BackpackContainer, CraftingRecipe>(handlerHelper, stackHelper) {

@@ -115,6 +115,10 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 	private final IntSupplier numberOfUpgradeSlots;
 	private final Supplier<BackpackBlock> blockSupplier;
 
+	public BackpackBlock getBlock() {
+		return blockSupplier.get();
+	}
+
 	public BackpackItem(IntSupplier numberOfSlots, IntSupplier numberOfUpgradeSlots, Supplier<BackpackBlock> blockSupplier) {
 		this(numberOfSlots, numberOfUpgradeSlots, blockSupplier, p -> p);
 	}
@@ -358,19 +362,21 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 		return InteractionResult.PASS;
 	}
 
-	private static void stopBackpackSounds(ItemStack backpack, Level world, BlockPos pos) {
+	public static void stopBackpackSounds(ItemStack backpack, Level world, BlockPos pos) {
+		if (!(world instanceof ServerLevel serverLevel)) {
+			return;
+		}
 		LinkedStorageEndpointData endpoint = LinkedStorageStackData.getEndpoint(backpack);
 		if (endpoint != null) {
-			if (world instanceof ServerLevel serverLevel && LinkedStorageJukeboxPlaybackAnchors.isPrimaryEndpoint(serverLevel, backpack)) {
+			if (LinkedStorageJukeboxPlaybackAnchors.isPrimaryEndpoint(serverLevel, backpack)) {
 				ServerStorageSoundHandler.stopPlayingDisc(serverLevel, Vec3.atCenterOf(pos), endpoint.groupId());
 			}
 			return;
 		}
-		backpack.getCapability(CapabilityBackpackWrapper.getCapabilityInstance()).ifPresent(wrapper -> wrapper.getContentsUuid()
-				.ifPresent(uuid -> ServerStorageSoundHandler.stopPlayingDisc((ServerLevel) world, Vec3.atCenterOf(pos), uuid)));
+		new BackpackWrapper(backpack).getContentsUuid().ifPresent(uuid -> ServerStorageSoundHandler.stopPlayingDisc(serverLevel, Vec3.atCenterOf(pos), uuid));
 	}
 
-	private ItemStack getBackpackCopy(@Nullable Player player, ItemStack backpack) {
+	public ItemStack getBackpackCopy(@Nullable Player player, ItemStack backpack) {
 		if (player == null || !player.isCreative()) {
 			return backpack.copy();
 		}
