@@ -1,6 +1,5 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.client.render;
 
-import com.google.common.base.Supplier;
 import com.google.common.base.Suppliers;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -16,6 +15,7 @@ import net.minecraft.client.renderer.item.*;
 import net.minecraft.client.renderer.special.NoDataSpecialModelRenderer;
 import net.minecraft.client.resources.model.ModelBaker;
 import net.minecraft.client.resources.model.ResolvedModel;
+import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.client.resources.model.sprite.TextureSlots;
@@ -24,6 +24,7 @@ import net.minecraft.world.entity.ItemOwner;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.TankPosition;
@@ -38,15 +39,14 @@ import java.util.function.Consumer;
 public class BackpackItemModel implements ItemModel {
 	private final BackpackBlockModel.BlockStateModel baseModel;
 	private final List<ItemTintSource> tints;
-	private final Supplier<Vector3fc[]> extents;
 	private final ModelRenderProperties properties;
+	private final ItemTransform[] rolledGuiTransforms = new ItemTransform[8];
 	@Nullable
 	private final BakedQuad displayItemQuad;
 
 	public BackpackItemModel(BackpackBlockModel.BlockStateModel baseModel, ModelRenderProperties properties, List<ItemTintSource> tints) {
 		this.baseModel = baseModel;
 		this.tints = tints;
-		extents = Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(baseModel.getQuads()));
 		this.properties = properties;
 		if (baseModel instanceof BackpackBlockModel.BlockStateModel backpackModel) {
 			displayItemQuad = backpackModel.getDisplayItemQuad();
@@ -78,10 +78,13 @@ public class BackpackItemModel implements ItemModel {
 
 		setBackpackModelProperties(stack, stackRenderState);
 
-		renderLayer.setExtents(extents);
 		properties.applyToLayer(renderLayer, displayContext);
 		renderLayer.setUsesBlockLight(true);
 		List<BakedQuad> quads = baseModel.getQuads(displayContext);
+		if (displayContext == ItemDisplayContext.GUI && baseModel.sleepingBag) {
+			renderLayer.setItemTransform(getRolledGuiTransform());
+		}
+		renderLayer.setExtents(Suppliers.memoize(() -> CuboidItemModelWrapper.computeExtents(quads)));
 		renderLayer.setParticleMaterial(baseModel.particleMaterial());
 		renderLayer.prepareQuadList().addAll(quads);
 		SpecialRenderer specialRenderer = new SpecialRenderer();
@@ -106,6 +109,17 @@ public class BackpackItemModel implements ItemModel {
 		renderLayer.setupSpecialModel(specialRenderer, specialRenderer.extractArgument(stack));
 	}
 
+	private ItemTransform getRolledGuiTransform() {
+		int variant = (baseModel.tankLeft ? 1 : 0) | (baseModel.tankRight ? 2 : 0) | (baseModel.battery ? 4 : 0);
+		ItemTransform transform = rolledGuiTransforms[variant];
+		if (transform == null) {
+			transform = BackpackGuiTransform.fit(properties.transforms().getTransform(ItemDisplayContext.GUI), baseModel.getGuiBodyEnvelope(),
+					baseModel.getSleepingBagQuads());
+			rolledGuiTransforms[variant] = transform;
+		}
+		return transform;
+	}
+
 	private void setBackpackModelProperties(ItemStack stack, ItemStackRenderState stackRenderState) {
 		if (baseModel instanceof BackpackBlockModel.BlockStateModel backpackModel) {
 			backpackModel.tankRight = false;
@@ -115,6 +129,8 @@ public class BackpackItemModel implements ItemModel {
 			backpackModel.battery = false;
 			backpackModel.batteryRenderData = null;
 			RenderData renderData = stack.getOrDefault(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY);
+			backpackModel.sleepingBag = SleepingBagService.hasRolledBag(renderData);
+			stackRenderState.appendModelIdentityElement(backpackModel.sleepingBag);
 			Map<TankPosition, RenderData.TankRenderData> tankRenderData = renderData.tanks();
 			tankRenderData.forEach((pos, info) -> {
 				if (pos == TankPosition.LEFT) {

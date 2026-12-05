@@ -28,7 +28,8 @@ public class ClientBackpackShapeProvider implements BackpackShapes.IShapeProvide
 
 	@Override
 	public VoxelShape getShape(BlockState state) {
-		return shapeCache.getOrDefault(state, BackpackShapes.getDefaultShapeProvider().getShape(state));
+		VoxelShape shape = shapeCache.get(state);
+		return shape == null ? BackpackShapes.getDefaultShapeProvider().getShape(state) : shape;
 	}
 
 	public void rebuildShapes() {

@@ -1,0 +1,11 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "sophisticatedbackpacks:item/sleeping_bag_preview",
+    "tints": [
+      {
+        "type": "sophisticatedbackpacks:sleeping_bag"
+      }
+    ]
+  }
+}

@@ -11,12 +11,47 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeItem;
+import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
+import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
 import org.jspecify.annotations.Nullable;
 
 public class BackpackTintSources {
 	public static void register(RegisterColorHandlersEvent.ItemTintSources event) {
 		event.register(SophisticatedBackpacks.getIdentifier("main"), Main.MAP_CODEC);
 		event.register(SophisticatedBackpacks.getIdentifier("accent"), Accent.MAP_CODEC);
+		event.register(SophisticatedBackpacks.getIdentifier("rolled_sleeping_bag"), RolledSleepingBag.MAP_CODEC);
+		event.register(SophisticatedBackpacks.getIdentifier("sleeping_bag"), SleepingBag.MAP_CODEC);
+	}
+
+	public record RolledSleepingBag() implements ItemTintSource {
+		public static final MapCodec<RolledSleepingBag> MAP_CODEC = MapCodec.unit(new RolledSleepingBag());
+
+		@Override
+		public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity) {
+			RenderData data = stack.get(ModCoreDataComponents.RENDER_DATA);
+			return ARGB.opaque(data == null ? SleepingUpgradeItem.DEFAULT_COLOR : SleepingBagService.getRenderColor(data));
+		}
+
+		@Override
+		public MapCodec<? extends ItemTintSource> type() {
+			return MAP_CODEC;
+		}
+	}
+
+	public record SleepingBag() implements ItemTintSource {
+		public static final MapCodec<SleepingBag> MAP_CODEC = MapCodec.unit(new SleepingBag());
+
+		@Override
+		public int calculate(ItemStack stack, @Nullable ClientLevel level, @Nullable LivingEntity entity) {
+			return ARGB.opaque(SleepingUpgradeItem.getColor(stack));
+		}
+
+		@Override
+		public MapCodec<? extends ItemTintSource> type() {
+			return MAP_CODEC;
+		}
 	}
 
 	public record Main(int defaultColor) implements ItemTintSource {

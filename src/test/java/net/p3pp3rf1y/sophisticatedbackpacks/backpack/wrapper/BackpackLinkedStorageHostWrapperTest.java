@@ -3,6 +3,8 @@ package net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper;
 import com.electronwill.nightconfig.core.CommentedConfig;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.component.DataComponentMap;
@@ -10,8 +12,10 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -58,6 +62,10 @@ import net.p3pp3rf1y.sophisticatedbackpacks.init.ModDataComponents;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.CapturedMob;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorage;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagDeployment;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedcore.api.IDiscHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
@@ -117,8 +125,8 @@ class BackpackLinkedStorageHostWrapperTest {
 		Bootstrap.bootStrap();
 		Bootstrap.validate();
 		bindTestComponents(Items.DIAMOND, Items.DIRT, Items.STICK, Items.EXPERIENCE_BOTTLE, Items.POTION, Items.GLASS_BOTTLE, ModItems.BACKPACK.get(),
-				ModItems.GOLD_BACKPACK.get(), ModItems.DIAMOND_BACKPACK.get(), ModItems.ADVANCED_REFILL_UPGRADE.get(), ModItems.JUKEBOX_UPGRADE.get(),
-				ModItems.TANK_UPGRADE.get());
+				ModItems.IRON_BACKPACK.get(), ModItems.GOLD_BACKPACK.get(), ModItems.DIAMOND_BACKPACK.get(), ModItems.ADVANCED_REFILL_UPGRADE.get(),
+				ModItems.JUKEBOX_UPGRADE.get(), ModItems.TANK_UPGRADE.get(), ModItems.SLEEPING_UPGRADE.get());
 		loadDefaultConfig(Config.SERVER_SPEC);
 	}
 
@@ -420,6 +428,68 @@ class BackpackLinkedStorageHostWrapperTest {
 
 		assertEquals(0.5F, facade.getRenderDataHandler().getBatteryRenderData().orElseThrow().chargeRatio());
 		assertEquals(1, notifications[0]);
+	}
+
+	@Test
+	void onCanonicalContentsChangedProjectsSleepingBagRollChangesToBothPhysicalEndpoints() {
+		TestContentsBinding contents = new TestContentsBinding();
+		BackpackLinkedStorageHostWrapper host = new BackpackLinkedStorageHostWrapper(contents, new ItemStack(ModItems.BACKPACK.get()));
+		LinkedStorageBackpackWrapper primary = new LinkedStorageBackpackWrapper(new BackpackWrapper(new ItemStack(ModItems.BACKPACK.get())), host);
+		LinkedStorageBackpackWrapper secondary = new LinkedStorageBackpackWrapper(new BackpackWrapper(new ItemStack(ModItems.IRON_BACKPACK.get())), host);
+		SleepingBagDeployment deployment = new SleepingBagDeployment(GlobalPos.of(Level.OVERWORLD, BlockPos.ZERO), BlockPos.ZERO.south(2), Direction.SOUTH,
+				UUID.randomUUID());
+		host.getUpgradeHandler().setStackInSlot(0, new ItemStack(ModItems.SLEEPING_UPGRADE.get()));
+		SleepingUpgradeWrapper upgrade = SleepingBagService.getUpgrade(host).orElseThrow();
+
+		primary.onCanonicalContentsChanged();
+		secondary.onCanonicalContentsChanged();
+
+		assertTrue(hasPhysicalRoll(primary));
+		assertTrue(hasPhysicalRoll(secondary));
+
+		int revisionBeforeDeployment = contents.renderDirtyCount;
+
+		upgrade.setDeployment(Optional.of(deployment));
+		primary.onCanonicalContentsChanged();
+		secondary.onCanonicalContentsChanged();
+
+		assertTrue(contents.renderDirtyCount > revisionBeforeDeployment);
+		assertFalse(hasPhysicalRoll(primary));
+		assertFalse(hasPhysicalRoll(secondary));
+
+		int revisionBeforePacking = contents.renderDirtyCount;
+
+		upgrade.setDeployment(Optional.empty());
+		primary.onCanonicalContentsChanged();
+		secondary.onCanonicalContentsChanged();
+
+		assertTrue(contents.renderDirtyCount > revisionBeforePacking);
+		assertTrue(hasPhysicalRoll(primary));
+		assertTrue(hasPhysicalRoll(secondary));
+	}
+
+	private static boolean hasPhysicalRoll(LinkedStorageBackpackWrapper endpoint) {
+		return SleepingBagService.hasRolledBag(endpoint.getBackpack().getOrDefault(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY));
+	}
+
+	@Test
+	void onCanonicalContentsChangedPreservesCustomSleepingBagTint() {
+		BackpackLinkedStorageHostWrapper host = new BackpackLinkedStorageHostWrapper(new TestContentsBinding(), new ItemStack(ModItems.BACKPACK.get()));
+		LinkedStorageBackpackWrapper endpoint = new LinkedStorageBackpackWrapper(new BackpackWrapper(new ItemStack(ModItems.BACKPACK.get())), host);
+		ItemStack upgrade = new ItemStack(ModItems.SLEEPING_UPGRADE.get());
+		int tint = 0x112233;
+		SleepingUpgradeItem.setColor(upgrade, tint);
+		host.getRenderDataHandler().setUpgradeItems(List.of(upgrade));
+
+		endpoint.onCanonicalContentsChanged();
+
+		RenderData projected = endpoint.getBackpack().getOrDefault(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY);
+		RegistryOps<Tag> ops = REGISTRY_ACCESS.createSerializationContext(NbtOps.INSTANCE);
+		Tag encoded = RenderData.CODEC.encodeStart(ops, projected).getOrThrow();
+		RenderData decoded = RenderData.CODEC.parse(ops, encoded).getOrThrow();
+
+		assertEquals(tint, SleepingBagService.getRenderUpgrade(decoded).orElseThrow().get(ModDataComponents.SLEEPING_BAG_COLOR.get()));
+		assertEquals(tint, SleepingBagService.getRenderColor(decoded));
 	}
 
 	@Test

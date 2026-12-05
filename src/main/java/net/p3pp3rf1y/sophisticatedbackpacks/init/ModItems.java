@@ -53,6 +53,8 @@ import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackSettingsContainer
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackDyeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BasicBackpackRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeDyeRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SmithingBackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.data.BackpackLootEnabledCondition;
 import net.p3pp3rf1y.sophisticatedbackpacks.data.BackpackLootModifierProvider;
@@ -74,6 +76,9 @@ import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.refill.RefillUpgradeItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.refill.RefillUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.restock.RestockUpgradeItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.restock.RestockUpgradeWrapper;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeContainer;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing.SmithingUpgradeContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing.SmithingUpgradeItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing.SmithingUpgradeWrapper;
@@ -291,6 +296,9 @@ public class ModItems {
 	public static final DeferredHolder<Item, XpPumpUpgradeItem> XP_PUMP_UPGRADE = ITEMS.registerItem("xp_pump_upgrade",
 			properties -> new XpPumpUpgradeItem(Config.SERVER.xpPumpUpgrade, Config.SERVER.maxUpgradesPerStorage, properties));
 	public static final DeferredHolder<Item, AnvilUpgradeItem> ANVIL_UPGRADE = ITEMS.registerItem("anvil_upgrade", AnvilUpgradeItem::new);
+	public static final DeferredHolder<Item, SleepingUpgradeItem> SLEEPING_UPGRADE = ITEMS.registerItem("sleeping_upgrade", SleepingUpgradeItem::new);
+	// A model-only decoration-table preview, deliberately not an obtainable bag item.
+	public static final Supplier<Item> SLEEPING_BAG_PREVIEW = ITEMS.registerItem("sleeping_bag_preview", Item::new);
 	public static final DeferredHolder<Item, SmithingUpgradeItem> SMITHING_UPGRADE = ITEMS.registerItem("smithing_upgrade", SmithingUpgradeItem::new);
 	public static final DeferredHolder<Item, InfinityUpgradeItem> INFINITY_UPGRADE = ITEMS.registerItem("infinity_upgrade",
 			properties -> new InfinityUpgradeItem(Config.SERVER.maxUpgradesPerStorage, true, properties));
@@ -329,6 +337,10 @@ public class ModItems {
 
 	public static final Supplier<RecipeSerializer<BackpackDyeRecipe>> BACKPACK_DYE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("backpack_dye",
 			() -> BackpackDyeRecipe.SERIALIZER);
+	public static final Supplier<RecipeSerializer<SleepingUpgradeRecipe>> SLEEPING_UPGRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("sleeping_upgrade",
+			() -> SleepingUpgradeRecipe.SERIALIZER);
+	public static final Supplier<RecipeSerializer<SleepingUpgradeDyeRecipe>> SLEEPING_DYE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS
+			.register("sleeping_upgrade_dye", () -> SleepingUpgradeDyeRecipe.SERIALIZER);
 	public static final Supplier<RecipeSerializer<BackpackUpgradeRecipe>> BACKPACK_UPGRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS.register("backpack_upgrade",
 			() -> BackpackUpgradeRecipe.SERIALIZER);
 	public static final Supplier<RecipeSerializer<SmithingBackpackUpgradeRecipe>> SMITHING_BACKPACK_UPGRADE_RECIPE_SERIALIZER = RECIPE_SERIALIZERS
@@ -428,6 +440,8 @@ public class ModItems {
 	public static final UpgradeContainerType<XpPumpUpgradeWrapper, XpPumpUpgradeContainer> XP_PUMP_TYPE = new UpgradeContainerType<>(
 			XpPumpUpgradeContainer::new);
 	public static final UpgradeContainerType<AnvilUpgradeWrapper, AnvilUpgradeContainer> ANVIL_TYPE = new UpgradeContainerType<>(AnvilUpgradeContainer::new);
+	public static final UpgradeContainerType<SleepingUpgradeWrapper, SleepingUpgradeContainer> SLEEPING_TYPE = new UpgradeContainerType<>(
+			SleepingUpgradeContainer::new);
 	public static final UpgradeContainerType<SmithingUpgradeWrapper, SmithingUpgradeContainer> SMITHING_TYPE = new UpgradeContainerType<>(
 			SmithingUpgradeContainer::new);
 	public static final UpgradeContainerType<AlchemyUpgradeWrapper, AlchemyUpgradeContainer> ALCHEMY_TYPE = new UpgradeContainerType<>(
@@ -476,6 +490,7 @@ public class ModItems {
 		UpgradeContainerRegistry.register(ADVANCED_PUMP_UPGRADE.getId(), ADVANCED_PUMP_TYPE);
 		UpgradeContainerRegistry.register(XP_PUMP_UPGRADE.getId(), XP_PUMP_TYPE);
 		UpgradeContainerRegistry.register(ANVIL_UPGRADE.getId(), ANVIL_TYPE);
+		UpgradeContainerRegistry.register(SLEEPING_UPGRADE.getId(), SLEEPING_TYPE);
 		UpgradeContainerRegistry.register(SMITHING_UPGRADE.getId(), SMITHING_TYPE);
 		UpgradeContainerRegistry.register(ALCHEMY_UPGRADE.getId(), ALCHEMY_TYPE);
 		UpgradeContainerRegistry.register(ADVANCED_ALCHEMY_UPGRADE.getId(), ADVANCED_ALCHEMY_TYPE);

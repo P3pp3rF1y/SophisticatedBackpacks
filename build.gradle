@@ -51,6 +51,12 @@ def isClientDataRun = gradle.startParameter.taskNames.any { it.toLowerCase().con
 repositories {
     mavenCentral()
     maven {
+        url "https://api.modrinth.com/maven"
+        content {
+            includeModule "maven.modrinth", "comforts"
+        }
+    }
+    maven {
         url "https://minecraft.curseforge.com/api/maven/"
         content {
             includeGroup "curse.maven"
@@ -235,8 +241,10 @@ dependencies {
     //localRuntime "curse.maven:sawmill-964817:${sawmill_cf_file_id}"
     compileOnly "curse.maven:moonlightlib-499980:${moonlightlib_cf_file_id}"
     //localRuntime "curse.maven:moonlightlib-499980:${moonlightlib_cf_file_id}"
+    localRuntime "maven.modrinth:comforts:${comforts_version}"
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.13.4'
+    testImplementation "top.theillusivec4.curios:curios-neoforge:${curios_version}"
     testImplementation "org.mockito:mockito-core:5.20.+"
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.13.4'
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

@@ -1,7 +1,9 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.init;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -11,6 +13,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlock;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlockEntity;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 
 import java.util.function.Supplier;
 
@@ -29,6 +34,10 @@ public class ModBlocks {
 	public static final Supplier<BackpackBlock> DIAMOND_BACKPACK = BLOCKS.registerBlock("diamond_backpack", BackpackBlock::new);
 	public static final Supplier<BackpackBlock> NETHERITE_BACKPACK = BLOCKS.registerBlock("netherite_backpack",
 			properties -> new BackpackBlock(1200, properties));
+	public static final Supplier<SleepingBagBlock> SLEEPING_BAG = BLOCKS.registerBlock("sleeping_bag",
+			properties -> new SleepingBagBlock(properties.strength(0.2F).sound(SoundType.WOOL).noOcclusion().noLootTable().pushReaction(PushReaction.DESTROY)));
+	public static final Supplier<BlockEntityType<SleepingBagBlockEntity>> SLEEPING_BAG_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("sleeping_bag",
+			() -> new BlockEntityType<>(SleepingBagBlockEntity::new, SLEEPING_BAG.get()));
 
 	@SuppressWarnings("ConstantConditions") // no datafixer type needed
 	public static final Supplier<BlockEntityType<BackpackBlockEntity>> BACKPACK_TILE_TYPE = BLOCK_ENTITY_TYPES.register("backpack",
@@ -39,6 +48,7 @@ public class ModBlocks {
 		BLOCKS.register(modBus);
 		BLOCK_ENTITY_TYPES.register(modBus);
 		NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, BackpackBlock::playerInteract);
+		SleepingBagService.registerEvents();
 		modBus.addListener(ModBlocks::registerCapabilities);
 	}
 

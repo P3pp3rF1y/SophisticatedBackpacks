@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "sophisticatedbackpacks:item/sleeping_upgrade",
+    "layer1": "sophisticatedbackpacks:item/sleeping_upgrade_tint"
+  }
+}

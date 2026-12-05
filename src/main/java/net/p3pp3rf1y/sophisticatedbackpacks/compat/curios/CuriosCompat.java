@@ -19,10 +19,16 @@ import java.util.function.Function;
 
 public class CuriosCompat implements ICompat {
 	private void addPlayerInventoryHandlers() {
-		PlayerInventoryProvider.get().addPlayerInventoryHandler(CompatModIds.CURIOS, this::getCurioTags,
-				(player, identifier) -> getFromCuriosSlotStackHandler(player, identifier, ICurioStacksHandler::getSlots, 0),
-				(player, identifier, slot) -> getFromCuriosSlotStackHandler(player, identifier, sh -> sh.getStacks().getStackInSlot(slot), ItemStack.EMPTY),
-				false, true, true, true, CuriosCompat::isVisible);
+		PlayerInventoryProvider.get()
+				.addPlayerInventoryHandler(CompatModIds.CURIOS, this::getCurioTags,
+						(player, identifier) -> getFromCuriosSlotStackHandler(player, identifier, ICurioStacksHandler::getSlots, 0),
+						(player, identifier,
+								slot) -> getFromCuriosSlotStackHandler(player, identifier, sh -> sh.getStacks().getStackInSlot(slot), ItemStack.EMPTY),
+						false, true, true, true, CuriosCompat::isVisible,
+						(player, identifier, slot,
+								stack) -> getFromCuriosSlotStackHandler(player, identifier, handler -> slot < handler.getSlots()
+										&& handler.getStacks().getStackInSlot(slot).isEmpty() && handler.getStacks().insertItem(slot, stack, false).isEmpty(),
+										false));
 	}
 
 	private final Set<String> backpackCurioIdentifiers = new CopyOnWriteArraySet<>();
