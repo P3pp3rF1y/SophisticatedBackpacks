@@ -127,6 +127,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -144,7 +145,7 @@ class BackpackLinkedStorageHostWrapperTest {
 		bindTestComponents(Items.DIAMOND, Items.DIRT, Items.STICK, Items.EXPERIENCE_BOTTLE, Items.POTION, Items.GLASS_BOTTLE, ModItems.BACKPACK.get(),
 				ModItems.GOLD_BACKPACK.get(), ModItems.DIAMOND_BACKPACK.get(), ModItems.ADVANCED_REFILL_UPGRADE.get(), ModItems.JUKEBOX_UPGRADE.get(),
 				ModItems.TANK_UPGRADE.get(), ModItems.BATTERY_UPGRADE.get(), ModItems.NETHERITE_BACKPACK.get(), ModItems.IRON_BACKPACK.get(),
-				ModItems.SLEEPING_UPGRADE.get());
+				ModItems.SLEEPING_UPGRADE.get(), ModItems.INCEPTION_UPGRADE.get());
 		Fluids.WATER.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
 		loadDefaultConfig(Config.SERVER_SPEC);
 	}
@@ -1313,6 +1314,45 @@ class BackpackLinkedStorageHostWrapperTest {
 			assertFalse(BackpackLinkedStorageResolver.resolveCanonicalHost(level, stack).orElseThrow().supportsBackpackContents());
 			assertTrue(BackpackLinkedStorageResolver.resolvePrimaryCanonicalHost(level, stack).isEmpty());
 			endpointAdapter.verify(() -> BackpackLinkedStorageEndpointAdapter.synchronizeEndpointProfile(level, stack));
+		}
+	}
+
+	@Test
+	void cloneBackpackExcludesForeignLinkedChildFromOrdinaryCopy() {
+		UUID groupId = UUID.randomUUID();
+		ItemStack child = linkedEndpoint(groupId);
+		IStorageWrapper host = Mockito.mock(IStorageWrapper.class);
+		UpgradeHandler hostUpgrades = Mockito.mock(UpgradeHandler.class);
+		Mockito.when(host.getContentsUuid()).thenReturn(Optional.of(groupId));
+		Mockito.when(host.getUpgradeHandler()).thenReturn(hostUpgrades);
+		IBackpackWrapper facade = new LinkedStorageBackpackWrapper(new BackpackWrapper(child), host);
+		BackpackWrapper parent = new BackpackWrapper(new ItemStack(ModItems.BACKPACK.get()));
+		InventoryHandler inventory = parent.getInventoryHandler();
+		UUID parentId = parent.getContentsUuid().orElseThrow();
+		BackpackStorage storage = BackpackStorage.get();
+		ItemStack clone = ItemStack.EMPTY;
+
+		try (MockedStatic<BackpackLinkedStorageResolver> resolver = Mockito.mockStatic(BackpackLinkedStorageResolver.class)) {
+			resolver.when(() -> BackpackLinkedStorageResolver.resolveServerCanonicalHost(Mockito.any(ItemStack.class))).thenReturn(Optional.of(facade));
+			parent.getUpgradeHandler().setStackInSlot(0, new ItemStack(ModItems.INCEPTION_UPGRADE.get()));
+			assertTrue(inventory.isItemValid(0, child));
+			inventory.setStackInSlotInternal(0, child.copy());
+			ItemStack diamonds = new ItemStack(Items.DIAMOND, 7);
+			inventory.setStackInSlotInternal(1, diamonds.copy());
+
+			clone = parent.cloneBackpack();
+
+			UUID cloneId = clone.get(ModCoreDataComponents.STORAGE_UUID);
+			assertNotEquals(parentId, cloneId);
+			ContainerContents clonedContents = storage.getBackpackContents(cloneId).orElseThrow();
+			assertTrue(clonedContents.inventory().stacks().getFirst().isEmpty());
+			assertTrue(ItemStack.matches(diamonds, clonedContents.inventory().stacks().get(1)));
+			ContainerContents originalContents = storage.getBackpackContents(parentId).orElseThrow();
+			assertTrue(ItemStack.matches(child, originalContents.inventory().stacks().getFirst()));
+			assertTrue(ItemStack.matches(diamonds, originalContents.inventory().stacks().get(1)));
+		} finally {
+			storage.removeBackpackContents(parentId);
+			Optional.ofNullable(clone.get(ModCoreDataComponents.STORAGE_UUID)).ifPresent(storage::removeBackpackContents);
 		}
 	}
 
