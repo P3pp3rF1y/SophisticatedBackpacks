@@ -5,7 +5,6 @@ import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackUpgradeRecipe;
-import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayCatalog;
@@ -24,7 +23,6 @@ public class BackpackRecipeViewerDisplays {
 	public static void register(IRecipeViewerDisplayCatalog catalog, IRecipeViewerDisplayContext context) {
 		registerDyeRecipes(catalog, context);
 		catalog.addCraftingSpecExtensionRecipeClass(BackpackUpgradeRecipe.class);
-		catalog.addCraftingSpecExtensionRecipeClass(SleepingUpgradeRecipe.class);
 		SleepingUpgradeRecipeDisplays.getWoolRecipes().forEach(catalog::addCraftingSpec);
 		SleepingUpgradeRecipeDisplays.getComfortsRecipe().ifPresent(catalog::addCraftingSpec);
 		BackpackTierUpgradeRecipesMaker.getGroupedShapedCraftingRecipes(context::getSubtypeInterpreter).stream().map(BackpackTierUpgradeDisplayRecipe::toSpec)
