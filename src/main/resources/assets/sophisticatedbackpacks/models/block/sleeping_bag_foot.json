@@ -1,0 +1,30 @@
+{
+  "textures": {
+    "bag": "sophisticatedbackpacks:block/sleeping_bag",
+    "particle": "sophisticatedbackpacks:block/sleeping_bag"
+  },
+  "elements": [
+    {
+      "name": "bag-underside",
+      "from": [0, 0, 0],
+      "to": [16, 1, 16],
+      "faces": {
+        "east": {"texture": "#bag", "uv": [8.0, 10.25, 12.0, 10.5]},
+        "west": {"texture": "#bag", "uv": [4.0, 11.25, 8.0, 11.5]},
+        "down": {"texture": "#bag", "uv": [0.0, 12.0, 4.0, 16.0]},
+        "north": {"texture": "#bag", "uv": [4.0, 0.25, 8.0, 0.5]}
+      }
+    },
+    {
+      "name": "blanket",
+      "from": [0, 1, 0],
+      "to": [16, 2, 16],
+      "faces": {
+        "east": {"texture": "#bag", "uv": [8.0, 10.0, 12.0, 10.25], "tintindex": 0},
+        "west": {"texture": "#bag", "uv": [4.0, 11.0, 8.0, 11.25], "tintindex": 0},
+        "up": {"texture": "#bag", "uv": [0.0, 0.0, 4.0, 4.0], "tintindex": 0},
+        "north": {"texture": "#bag", "uv": [4.0, 0.0, 8.0, 0.25], "tintindex": 0}
+      }
+    }
+  ]
+}

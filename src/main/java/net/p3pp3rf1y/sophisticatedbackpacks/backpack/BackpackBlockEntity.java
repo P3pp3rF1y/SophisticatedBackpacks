@@ -33,6 +33,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.LinkedStorageJukebo
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContext;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.IContextAwareContainer;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.controller.ControllerBlockEntityBase;
 import net.p3pp3rf1y.sophisticatedcore.controller.ControllerStorageKey;
@@ -45,8 +46,7 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointStackState;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageHostDescriptor;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageStackLifecycle;
-import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderDataHandler;
-import net.p3pp3rf1y.sophisticatedcore.renderdata.TankPosition;
+import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.util.ValueIOHelper;
 import net.p3pp3rf1y.sophisticatedcore.util.WorldHelper;
@@ -98,6 +98,8 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 	private IBackpackWrapper backpackWrapper = IBackpackWrapper.Noop.INSTANCE;
 	@Nullable
 	private ItemStack pendingLoadedBackpack;
+	@Nullable
+	private BackpackPickupSlot pickupReturnSlot;
 	private boolean updateBlockRender = true;
 
 	private boolean chunkBeingUnloaded = false;
@@ -140,6 +142,15 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 		super.setLevel(level);
 	}
 
+	public void setPickupReturnSlot(BackpackPickupSlot pickupSlot) {
+		pickupReturnSlot = pickupSlot;
+		setChanged();
+	}
+
+	boolean tryReturnBackpackToPickupSlot(Player player, ItemStack backpack) {
+		return pickupReturnSlot != null && pickupReturnSlot.tryRestore(player, backpack);
+	}
+
 	public void setBackpack(ItemStack backpack) {
 		if (level instanceof ServerLevel serverLevel) {
 			LinkedStorageJukeboxPlaybackAnchors.removeBlockAnchor(serverLevel, worldPosition, backpackWrapper.getBackpack());
@@ -177,8 +188,8 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 	@Override
 	public void loadAdditional(ValueInput in) {
 		super.loadAdditional(in);
-		ItemStack loadedBackpack = in.read(BACKPACK_DATA, ItemStack.CODEC).orElse(ItemStack.EMPTY);
-		pendingLoadedBackpack = loadedBackpack;
+		pendingLoadedBackpack = in.read(BACKPACK_DATA, ItemStack.CODEC).orElse(ItemStack.EMPTY);
+		pickupReturnSlot = in.read("pickupReturnSlot", BackpackPickupSlot.CODEC).orElse(null);
 		loadControllerPos(in);
 	}
 
@@ -193,8 +204,14 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 		// Re-render after installing the loaded wrapper.
 		if (level != null && level.isClientSide()) {
 			WorldHelper.notifyBlockUpdate(this);
+		} else if (level != null
+				&& getBlockState().getValue(SLEEPING_BAG) != SleepingBagService.hasRolledBag(backpackWrapper.getRenderDataHandler().getData())) {
+			refreshRenderState();
 		}
 		registerWithControllerOnLoad();
+		if (level instanceof ServerLevel serverLevel) {
+			SleepingBagService.onBackpackLoad(serverLevel, this);
+		}
 	}
 
 	private void setBackpackFrom(ValueInput in) {
@@ -206,6 +223,9 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 		super.saveAdditional(out);
 		writeBackpack(out);
 		saveControllerPos(out);
+		if (pickupReturnSlot != null) {
+			out.store("pickupReturnSlot", BackpackPickupSlot.CODEC, pickupReturnSlot);
+		}
 	}
 
 	private void writeBackpack(ValueOutput out) {
@@ -367,18 +387,13 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 	}
 
 	public void refreshRenderState() {
-		BlockState state = getBlockState();
-		state = state.setValue(LEFT_TANK, false);
-		state = state.setValue(RIGHT_TANK, false);
-		RenderDataHandler renderDataHandler = backpackWrapper.getRenderDataHandler();
-		for (TankPosition pos : renderDataHandler.getTankRenderData().keySet()) {
-			if (pos == TankPosition.LEFT) {
-				state = state.setValue(LEFT_TANK, true);
-			} else if (pos == TankPosition.RIGHT) {
-				state = state.setValue(RIGHT_TANK, true);
-			}
+		// Do not restore the old state while removal clears the deployment.
+		if (level == null || !level.getBlockState(worldPosition).is(getBlockState().getBlock())) {
+			return;
 		}
-		state = state.setValue(BATTERY, renderDataHandler.getBatteryRenderData().isPresent());
+		updateBlockRender = true;
+		RenderData data = backpackWrapper.getRenderDataHandler().getData();
+		BlockState state = withTankAndBatteryState(getBlockState(), data).setValue(SLEEPING_BAG, SleepingBagService.hasRolledBag(data));
 		Level l = Objects.requireNonNull(level);
 		l.setBlockAndUpdate(worldPosition, state);
 		l.updateNeighborsAt(worldPosition, state.getBlock());
@@ -516,6 +531,9 @@ public class BackpackBlockEntity extends BlockEntity implements IControllableSto
 	@Override
 	public void preRemoveSideEffects(BlockPos pos, BlockState state) {
 		super.preRemoveSideEffects(pos, state);
+		if (level != null) {
+			SleepingBagService.forcePack(level, pos);
+		}
 		removeFromController();
 	}
 }

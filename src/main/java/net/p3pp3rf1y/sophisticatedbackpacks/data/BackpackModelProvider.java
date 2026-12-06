@@ -4,6 +4,8 @@ import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
 import net.minecraft.client.data.models.MultiVariant;
 import net.minecraft.client.data.models.blockstates.MultiVariantGenerator;
+import net.minecraft.client.data.models.blockstates.PropertyDispatch;
+import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
@@ -16,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.neoforged.neoforge.client.model.generators.template.CustomLoaderBuilder;
 import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
@@ -24,6 +27,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.init.BackpackTintSources;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.render.BackpackBlockModel;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.render.BackpackItemModel;
+import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedcore.data.SophisticatedModelProvider;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeItemBase;
@@ -31,6 +35,8 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.stack.StackUpgradeConversionItem
 
 import java.util.ArrayList;
 import java.util.List;
+
+import static net.minecraft.world.level.block.state.properties.BlockStateProperties.BED_PART;
 
 public class BackpackModelProvider extends SophisticatedModelProvider {
 	public BackpackModelProvider(PackOutput output) {
@@ -42,9 +48,22 @@ public class BackpackModelProvider extends SophisticatedModelProvider {
 		List<Item> flatItems = new ArrayList<>();
 
 		addItemClasses(flatItems, List.of(UpgradeItemBase.class, StackUpgradeConversionItem.class));
+		flatItems.remove(ModItems.SLEEPING_UPGRADE.get());
 		flatItems.add(ModItems.UPGRADE_BASE.get());
 		flatItems.forEach(item -> itemModels.generateFlatItem(item, ModelTemplates.FLAT_ITEM));
+		Item sleepingUpgrade = ModItems.SLEEPING_UPGRADE.get();
+		Identifier sleepingUpgradeModel = blockModels.createTwoLayeredItemModel(sleepingUpgrade, TextureMapping.getItemTexture(sleepingUpgrade),
+				TextureMapping.getItemTexture(sleepingUpgrade, "_tint"));
+		itemModels.itemModelOutput.accept(sleepingUpgrade,
+				ItemModelUtils.tintedModel(sleepingUpgradeModel, ItemModelUtils.constantTint(-1), new BackpackTintSources.SleepingBag()));
+		itemModels.itemModelOutput.accept(ModItems.SLEEPING_BAG_PREVIEW.get(),
+				ItemModelUtils.tintedModel(SophisticatedBackpacks.getIdentifier("item/sleeping_bag_preview"), new BackpackTintSources.SleepingBag()));
 
+		blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(ModBlocks.SLEEPING_BAG.get())
+				.with(PropertyDispatch.initial(BED_PART)
+						.select(BedPart.HEAD, BlockModelGenerators.plainVariant(SophisticatedBackpacks.getIdentifier("block/sleeping_bag_head")))
+						.select(BedPart.FOOT, BlockModelGenerators.plainVariant(SophisticatedBackpacks.getIdentifier("block/sleeping_bag_foot"))))
+				.with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING_ALT));
 		generateBackpackBlockModels(blockModels, itemModels);
 	}
 
@@ -92,8 +111,9 @@ public class BackpackModelProvider extends SophisticatedModelProvider {
 		Identifier blockModel = provider.create(block, blockModels.modelOutput);
 		blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block, MultiVariant.of(new BackpackBlockStateModelBuilder(blockModel)))
 				.with(BlockModelGenerators.ROTATION_HORIZONTAL_FACING));
-		blockModels.itemModelOutput.accept(item, new BackpackItemModel.Unbaked(blockModel, List
-				.of(new BackpackTintSources.Main(BackpackWrapper.DEFAULT_MAIN_COLOR), new BackpackTintSources.Accent(BackpackWrapper.DEFAULT_ACCENT_COLOR))));
+		blockModels.itemModelOutput.accept(item,
+				new BackpackItemModel.Unbaked(blockModel, List.of(new BackpackTintSources.Main(BackpackWrapper.DEFAULT_MAIN_COLOR),
+						new BackpackTintSources.Accent(BackpackWrapper.DEFAULT_ACCENT_COLOR), new BackpackTintSources.RolledSleepingBag())));
 		itemModels.createFlatItemModel(item, ModelTemplates.create(key.identifier().toString()));
 	}
 

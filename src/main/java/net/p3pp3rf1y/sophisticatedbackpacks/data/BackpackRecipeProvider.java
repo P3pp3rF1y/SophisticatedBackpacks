@@ -4,27 +4,42 @@ import net.minecraft.advancements.Advancement;
 import net.minecraft.advancements.predicates.ItemPredicate;
 import net.minecraft.advancements.triggers.Criterion;
 import net.minecraft.core.HolderGetter;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.data.recipes.ShapedRecipeBuilder;
+import net.minecraft.data.recipes.ShapelessRecipeBuilder;
 import net.minecraft.data.recipes.SpecialRecipeBuilder;
 import net.minecraft.data.worldgen.BootstrapContext;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
+import net.p3pp3rf1y.sophisticatedbackpacks.compat.CompatModIds;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackDyeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.BasicBackpackRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeDyeRecipe;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SmithingBackpackUpgradeRecipeBuilder;
+import net.p3pp3rf1y.sophisticatedbackpacks.init.ModDataComponents;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
+import net.p3pp3rf1y.sophisticatedcore.crafting.HoldingRecipeOutput;
+import net.p3pp3rf1y.sophisticatedcore.crafting.ItemEnabledCondition;
 import net.p3pp3rf1y.sophisticatedcore.crafting.ShapeBasedRecipeBuilder;
 import net.p3pp3rf1y.sophisticatedcore.crafting.UpgradeNextTierRecipe;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeItemBase;
@@ -47,6 +62,10 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.save(output);
 
 		SpecialRecipeBuilder.special(() -> BackpackDyeRecipe.INSTANCE).save(output, SophisticatedBackpacks.getRegistryName("backpack_dye"));
+		RecipeOutput sleepingUpgradeOutput = output.withConditions(new ItemEnabledCondition(SophisticatedBackpacks.getIdentifier("sleeping_upgrade")));
+		SpecialRecipeBuilder.special(SleepingUpgradeDyeRecipe::new).save(sleepingUpgradeOutput, SophisticatedBackpacks.getRegistryName("sleeping_upgrade_dye"));
+		addSleepingUpgradeRecipe(sleepingUpgradeOutput);
+		addComfortsSleepingUpgradeRecipes(sleepingUpgradeOutput);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.DIAMOND_BACKPACK.get(), BackpackUpgradeRecipe::new).pattern("DDD").pattern("DBD").pattern("DDD")
 				.define('D', Tags.Items.GEMS_DIAMOND).define('B', ModItems.GOLD_BACKPACK.get())
@@ -362,6 +381,31 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.save(output, ResourceKey.create(Registries.RECIPE, RegistryHelper.getItemKey(ModItems.NETHERITE_BACKPACK.get())));
 
 		addCompatUpgradeRecipes(output);
+	}
+
+	private void addSleepingUpgradeRecipe(RecipeOutput sleepingUpgradeOutput) {
+		ResourceKey<Recipe<?>> id = ResourceKey.create(Registries.RECIPE, SophisticatedBackpacks.getIdentifier("sleeping_upgrade"));
+		HoldingRecipeOutput shapedOutput = new HoldingRecipeOutput(output);
+		ShapedRecipeBuilder.shaped(items, RecipeCategory.MISC, ModItems.SLEEPING_UPGRADE.get()).pattern("WWW").pattern(" B ").define('W', ItemTags.WOOL)
+				.define('B', ModItems.UPGRADE_BASE.get()).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(shapedOutput, id);
+		if (shapedOutput.getRecipe() instanceof ShapedRecipe shaped) {
+			sleepingUpgradeOutput.accept(id, new SleepingUpgradeRecipe(shaped), shapedOutput.getAdvancementHolder(), shapedOutput.getConditions());
+		}
+	}
+
+	private void addComfortsSleepingUpgradeRecipes(RecipeOutput sleepingUpgradeOutput) {
+		RecipeOutput conditionalOutput = sleepingUpgradeOutput.withConditions(new ModLoadedCondition(CompatModIds.COMFORTS));
+		for (DyeColor color : DyeColor.values()) {
+			Identifier bagId = Identifier.fromNamespaceAndPath(CompatModIds.COMFORTS, "sleeping_bag_" + color.getName());
+			Item bag = BuiltInRegistries.ITEM.getOptional(bagId)
+					.orElseThrow(() -> new IllegalStateException("Missing Comforts sleeping bag for recipe generation: " + bagId));
+			ItemStackTemplate upgrade = new ItemStackTemplate(ModItems.SLEEPING_UPGRADE.get(),
+					DataComponentPatch.builder().set(ModDataComponents.SLEEPING_BAG_COLOR.get(), color.getTextureDiffuseColor() & 0xFFFFFF).build());
+			ShapelessRecipeBuilder.shapeless(items, RecipeCategory.MISC, upgrade).requires(ModItems.UPGRADE_BASE.get()).requires(bag)
+					.group(SophisticatedBackpacks.getIdentifier("sleeping_upgrade_from_comforts").toString())
+					.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(conditionalOutput,
+							ResourceKey.create(Registries.RECIPE, SophisticatedBackpacks.getIdentifier("compat/comforts/sleeping_upgrade_" + color.getName())));
+		}
 	}
 
 	private void addCompatUpgradeRecipes(RecipeOutput recipeOutput) {

@@ -11,6 +11,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.inception.InventoryOrder;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.refill.RefillUpgradeWrapper;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagDeployment;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.toolswapper.ToolSwapMode;
 
 import java.util.Map;
@@ -20,6 +21,14 @@ import java.util.function.Supplier;
 public class ModDataComponents {
 	private static final DeferredRegister<DataComponentType<?>> DATA_COMPONENT_TYPES = DeferredRegister.create(BuiltInRegistries.DATA_COMPONENT_TYPE,
 			SophisticatedBackpacks.MOD_ID);
+
+	public static final Supplier<DataComponentType<Integer>> SLEEPING_BAG_COLOR = DATA_COMPONENT_TYPES.register("sleeping_bag_color",
+			() -> new DataComponentType.Builder<Integer>().persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT).build());
+	public static final Supplier<DataComponentType<Boolean>> SLEEPING_KEY_INTERACTION = DATA_COMPONENT_TYPES.register("sleeping_key_interaction",
+			() -> new DataComponentType.Builder<Boolean>().persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL).build());
+	public static final Supplier<DataComponentType<SleepingBagDeployment>> SLEEPING_BAG_DEPLOYMENT = DATA_COMPONENT_TYPES.register("sleeping_bag_deployment",
+			() -> new DataComponentType.Builder<SleepingBagDeployment>().persistent(SleepingBagDeployment.CODEC)
+					.networkSynchronized(SleepingBagDeployment.STREAM_CODEC).build());
 
 	public static final Supplier<DataComponentType<Identifier>> LOOT_TABLE = DATA_COMPONENT_TYPES.register("loot_table",
 			() -> new DataComponentType.Builder<Identifier>().persistent(Identifier.CODEC).networkSynchronized(Identifier.STREAM_CODEC).build());

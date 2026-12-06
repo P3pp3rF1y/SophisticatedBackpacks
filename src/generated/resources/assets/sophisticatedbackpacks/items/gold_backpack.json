@@ -10,6 +10,9 @@
       {
         "type": "sophisticatedbackpacks:accent",
         "default": -10342886
+      },
+      {
+        "type": "sophisticatedbackpacks:rolled_sleeping_bag"
       }
     ]
   }

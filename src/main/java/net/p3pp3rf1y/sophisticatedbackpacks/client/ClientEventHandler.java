@@ -43,6 +43,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.client.render.*;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.BlockPickPayload;
 import net.p3pp3rf1y.sophisticatedbackpacks.network.RequestPlayerSettingsPayload;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
 import net.p3pp3rf1y.sophisticatedcore.api.IUpgradeClientTickHandler;
 import net.p3pp3rf1y.sophisticatedcore.client.render.UpgradeClientRegistry;
@@ -145,8 +146,13 @@ public class ClientEventHandler {
 
 	private static void registerBackpackEntityRenderStateModifier(RegisterRenderStateModifiersEvent event) {
 		// noinspection unchecked
-		event.registerEntityModifier((Class<EntityRenderer<LivingEntity, LivingEntityRenderState>>) (Class<?>) LivingEntityRenderer.class,
-				BackpackLayerRenderer.RENDER_STATE_MODIFIER);
+		event.registerEntityModifier((Class<EntityRenderer<LivingEntity, LivingEntityRenderState>>) (Class<?>) LivingEntityRenderer.class, (entity, state) -> {
+			BackpackLayerRenderer.RENDER_STATE_MODIFIER.accept(entity, state);
+			if (entity instanceof Player && entity.isSleeping()) {
+				entity.getSleepingPos().filter(pos -> entity.level().getBlockState(pos).getBlock() instanceof SleepingBagBlock)
+						.ifPresent(pos -> state.y = pos.getY() + 4.0 / 16);
+			}
+		});
 	}
 
 	private static void onPlayerLoggingIn(ClientPlayerNetworkEvent.LoggingIn event) {

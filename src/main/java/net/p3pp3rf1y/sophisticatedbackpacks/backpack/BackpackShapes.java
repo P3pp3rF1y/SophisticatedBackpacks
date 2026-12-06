@@ -2,12 +2,15 @@ package net.p3pp3rf1y.sophisticatedbackpacks.backpack;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
@@ -19,6 +22,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,8 +38,9 @@ public class BackpackShapes {
 		VoxelShape getShape(BlockState state);
 	}
 
-	private static final IShapeProvider authoritativeShapeProvider = new JsonModelShapeProvider(
+	private static final JsonModelShapeProvider authoritativeShapeProvider = new JsonModelShapeProvider(
 			new CompositeModelJsonSource(ClasspathModelJsonSource.INSTANCE));
+	private static final Map<Direction, List<AABB>> SLEEPING_BAG_HIT_BOXES = sleepingBagHitBoxes();
 	private static volatile IShapeProvider defaultShapeProvider = authoritativeShapeProvider;
 	private static volatile IShapeProvider shapeProvider = defaultShapeProvider;
 
@@ -56,6 +61,20 @@ public class BackpackShapes {
 
 	public static VoxelShape getShape(BlockState state) {
 		return shapeProvider.getShape(state);
+	}
+
+	static boolean hitsSleepingBag(Direction direction, BlockPos pos, Vec3 hit) {
+		Vec3 relativeHit = hit.subtract(pos.getX(), pos.getY(), pos.getZ());
+		return SLEEPING_BAG_HIT_BOXES.get(direction).stream().anyMatch(box -> box.contains(relativeHit));
+	}
+
+	private static Map<Direction, List<AABB>> sleepingBagHitBoxes() {
+		Map<Direction, List<AABB>> hitBoxes = new EnumMap<>(Direction.class);
+		VoxelShape roll = authoritativeShapeProvider.partShapes.get(BackpackShapeHelper.Part.SLEEPING_BAG);
+		for (Direction direction : Direction.Plane.HORIZONTAL) {
+			hitBoxes.put(direction, BackpackShapeHelper.rotateHorizontalFromNorth(roll, direction).toAabbs().stream().map(box -> box.inflate(0.001)).toList());
+		}
+		return hitBoxes;
 	}
 
 	public static synchronized void reloadDefaultShapeProvider(ResourceManager resourceManager) {
@@ -146,7 +165,7 @@ public class BackpackShapes {
 			boolean leftTank = state.getValue(LEFT_TANK);
 			boolean rightTank = state.getValue(RIGHT_TANK);
 			boolean battery = state.getValue(BATTERY);
-			return BackpackShapeHelper.ShapeKey.of(dir, leftTank, rightTank, battery);
+			return BackpackShapeHelper.ShapeKey.of(dir, leftTank, rightTank, battery, state.getValue(SLEEPING_BAG));
 		}
 	}
 
@@ -228,8 +247,8 @@ public class BackpackShapes {
 		BASE(BackpackShapeHelper.Part.BASE, "block/backpack_base"), BATTERY(BackpackShapeHelper.Part.BATTERY, "block/backpack_battery"), FRONT_POUCH(
 				BackpackShapeHelper.Part.FRONT_POUCH, "block/backpack_front_pouch"), LEFT_POUCH(BackpackShapeHelper.Part.LEFT_POUCH,
 						"block/backpack_left_pouch"), LEFT_TANK(BackpackShapeHelper.Part.LEFT_TANK, "block/backpack_left_tank"), RIGHT_POUCH(
-								BackpackShapeHelper.Part.RIGHT_POUCH,
-								"block/backpack_right_pouch"), RIGHT_TANK(BackpackShapeHelper.Part.RIGHT_TANK, "block/backpack_right_tank");
+								BackpackShapeHelper.Part.RIGHT_POUCH, "block/backpack_right_pouch"), RIGHT_TANK(BackpackShapeHelper.Part.RIGHT_TANK,
+										"block/backpack_right_tank"), SLEEPING_BAG(BackpackShapeHelper.Part.SLEEPING_BAG, "block/backpack_sleeping_bag");
 
 		private final BackpackShapeHelper.Part part;
 		private final Identifier modelLocation;

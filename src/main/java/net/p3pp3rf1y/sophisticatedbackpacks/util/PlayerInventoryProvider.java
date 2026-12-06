@@ -32,11 +32,27 @@ public class PlayerInventoryProvider {
 	private PlayerInventoryProvider() {
 		addPlayerInventoryHandler(MAIN_INVENTORY, player -> PlayerInventoryHandler.SINGLE_IDENTIFIER,
 				(player, identifier) -> player.getInventory().getNonEquipmentItems().size(),
-				(player, identifier, slot) -> player.getInventory().getNonEquipmentItems().get(slot), true, false, false, false);
+				(player, identifier, slot) -> player.getInventory().getNonEquipmentItems().get(slot), true, false, false, false,
+				PlayerInventoryHandler.VisibleInWorldGetter.DEFAULT, (player, identifier, slot, stack) -> {
+					player.getInventory().setItem(slot, stack);
+					player.getInventory().setChanged();
+					return true;
+				});
 		addPlayerInventoryHandler(OFFHAND_INVENTORY, player -> PlayerInventoryHandler.SINGLE_IDENTIFIER, (player, identifier) -> 1,
-				(player, identifier, slot) -> player.getItemBySlot(EquipmentSlot.OFFHAND), false, false, false, false);
+				(player, identifier, slot) -> player.getItemBySlot(EquipmentSlot.OFFHAND), false, false, false, false,
+				PlayerInventoryHandler.VisibleInWorldGetter.DEFAULT, (player, identifier, slot, stack) -> {
+					player.setItemSlot(EquipmentSlot.OFFHAND, stack);
+					return true;
+				});
 		addPlayerInventoryHandler(ARMOR_INVENTORY, player -> PlayerInventoryHandler.SINGLE_IDENTIFIER, (player, identifier) -> 1,
-				(player, identifier, slot) -> player.getItemBySlot(EquipmentSlot.CHEST), false, true, false, true);
+				(player, identifier, slot) -> player.getItemBySlot(EquipmentSlot.CHEST), false, true, false, true,
+				PlayerInventoryHandler.VisibleInWorldGetter.DEFAULT, (player, identifier, slot, stack) -> {
+					if (!stack.canEquip(EquipmentSlot.CHEST, player)) {
+						return false;
+					}
+					player.setItemSlot(EquipmentSlot.CHEST, stack);
+					return true;
+				});
 	}
 
 	public void addPlayerInventoryHandler(String name, Function<Player, Set<String>> identifiersGetter, PlayerInventoryHandler.SlotCountGetter slotCountGetter,
@@ -49,10 +65,18 @@ public class PlayerInventoryProvider {
 	public void addPlayerInventoryHandler(String name, Function<Player, Set<String>> identifiersGetter, PlayerInventoryHandler.SlotCountGetter slotCountGetter,
 			PlayerInventoryHandler.SlotStackGetter slotStackGetter, boolean visibleInGui, boolean rendered, boolean ownRenderer,
 			boolean accessibleByAnotherPlayer, PlayerInventoryHandler.VisibleInWorldGetter visibleInWorldGetter) {
+		addPlayerInventoryHandler(name, identifiersGetter, slotCountGetter, slotStackGetter, visibleInGui, rendered, ownRenderer, accessibleByAnotherPlayer,
+				visibleInWorldGetter, (player, identifier, slot, stack) -> false);
+	}
+
+	public void addPlayerInventoryHandler(String name, Function<Player, Set<String>> identifiersGetter, PlayerInventoryHandler.SlotCountGetter slotCountGetter,
+			PlayerInventoryHandler.SlotStackGetter slotStackGetter, boolean visibleInGui, boolean rendered, boolean ownRenderer,
+			boolean accessibleByAnotherPlayer, PlayerInventoryHandler.VisibleInWorldGetter visibleInWorldGetter,
+			PlayerInventoryHandler.SlotStackInserter slotStackInserter) {
 		Map<String, PlayerInventoryHandler> temp = new LinkedHashMap<>(playerInventoryHandlers);
 		playerInventoryHandlers.clear();
 		playerInventoryHandlers.put(name, new PlayerInventoryHandler(identifiersGetter, slotCountGetter, slotStackGetter, visibleInGui, ownRenderer,
-				accessibleByAnotherPlayer, visibleInWorldGetter));
+				accessibleByAnotherPlayer, visibleInWorldGetter, slotStackInserter));
 		playerInventoryHandlers.putAll(temp);
 
 		if (rendered) {
