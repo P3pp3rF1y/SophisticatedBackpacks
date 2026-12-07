@@ -19,26 +19,8 @@ idea {
     }
 }
 
-spotless {
-    enforceCheck = false
-    def spotlessFiles = findProperty("spotlessFiles")
-
-    java {
-        target spotlessFiles == null ? "src/*/java/**/*.java" : spotlessFiles.toString().split(/\s*,\s*/).findAll { it.endsWith(".java") }
-
-        eclipse().configFile "$projectDir/codeformat/eclipse-java-format.xml"
-        importOrder "", "javax", "java", "\\#"
-        removeUnusedImports()
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
-
-    groovyGradle {
-        target spotlessFiles == null ? "*.gradle" : spotlessFiles.toString().split(/\s*,\s*/).findAll { it.endsWith(".gradle") }
-        trimTrailingWhitespace()
-        endWithNewline()
-    }
-}
+def sharedSpotlessScript = file('../gradle/spotless.gradle')
+apply from: sharedSpotlessScript.exists() ? sharedSpotlessScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/spotless.gradle'
 
 if (findProject(':SophisticatedCore') != null) {
     evaluationDependsOn(':SophisticatedCore')
