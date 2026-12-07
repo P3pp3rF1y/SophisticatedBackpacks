@@ -337,9 +337,13 @@ public class BackpackWrapper implements IBackpackWrapper {
 	public void copyDataTo(IStorageWrapper otherStorageWrapper) {
 		getContentsUuid().ifPresent(originalUuid -> {
 			getInventoryHandler().copyStacksTo(otherStorageWrapper.getInventoryHandler());
-			getUpgradeHandler().copyTo(otherStorageWrapper.getUpgradeHandler());
-			getSettingsHandler().copyTo(otherStorageWrapper.getSettingsHandler());
+			copyUpgradesAndSettingsTo(otherStorageWrapper);
 		});
+	}
+
+	private void copyUpgradesAndSettingsTo(IStorageWrapper otherStorageWrapper) {
+		getUpgradeHandler().copyTo(otherStorageWrapper.getUpgradeHandler());
+		getSettingsHandler().copyTo(otherStorageWrapper.getSettingsHandler());
 	}
 
 	@Override
@@ -571,8 +575,30 @@ public class BackpackWrapper implements IBackpackWrapper {
 		ItemStack backpackCopy = originalWrapper.getBackpack().copy();
 		backpackCopy.remove(ModCoreDataComponents.STORAGE_UUID);
 		IBackpackWrapper wrapperCopy = fromStack(backpackCopy);
-		originalWrapper.copyDataTo(wrapperCopy);
+		if (originalWrapper instanceof BackpackWrapper original && original.isOrdinaryBackpack() && wrapperCopy instanceof BackpackWrapper copy
+				&& copy.isOrdinaryBackpack() && original.getContentsUuid().isPresent()) {
+			original.copyPhysicalInventoryTo(copy);
+			original.copyUpgradesAndSettingsTo(copy);
+		} else {
+			originalWrapper.copyDataTo(wrapperCopy);
+		}
 		return wrapperCopy.getBackpack();
+	}
+
+	private boolean isOrdinaryBackpack() {
+		return contentsSource instanceof BackpackStorageContentsSource
+				&& LinkedStorageStackLifecycle.classifyEndpoint(getBackpack()) == LinkedStorageEndpointStackState.UNLINKED;
+	}
+
+	private void copyPhysicalInventoryTo(BackpackWrapper copy) {
+		InventoryHandler source = getInventoryHandler();
+		InventoryHandler destination = copy.getInventoryHandler();
+		for (int slot = 0; slot < source.size(); slot++) {
+			ItemStack stack = source.getInternalStack(slot);
+			if (!stack.isEmpty() && destination.isItemValid(slot, stack)) {
+				destination.setStackInSlotInternal(slot, stack.copy());
+			}
+		}
 	}
 
 	@Override
