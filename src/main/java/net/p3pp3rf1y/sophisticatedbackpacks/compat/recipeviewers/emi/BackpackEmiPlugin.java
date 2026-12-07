@@ -133,7 +133,9 @@ public class BackpackEmiPlugin implements EmiPlugin {
 
 	private void registerRecipes(EmiRegistry registry, IRecipeViewerDisplayCatalog catalog, Map<Item, PropertyBasedSubtypeInterpreter> subtypeInterpreters,
 			EmiCraftingRecipeHandler craftingHandler) {
-		registry.removeRecipes(recipe -> recipe.getBackingRecipe() instanceof CraftingRecipe craftingRecipe && catalog.replacesCraftingRecipe(craftingRecipe));
+		// EMI applies this filter after registration, when the replacement displays are also present.
+		registry.removeRecipes(recipe -> !(recipe instanceof CraftingSpecEmiRecipe) && recipe.getBackingRecipe() instanceof CraftingRecipe craftingRecipe
+				&& catalog.replacesCraftingRecipe(craftingRecipe));
 		catalog.getGroupedCraftingSpecs().stream().flatMap(spec -> spec.getAllDisplays().stream())
 				.flatMap(groupedRecipe -> GroupedCraftingEmiRecipe.ofGroupedUsageAndFocusedRecipes(groupedRecipe).stream()).forEach(recipe -> {
 					craftingHandler.addRecipe(recipe);
