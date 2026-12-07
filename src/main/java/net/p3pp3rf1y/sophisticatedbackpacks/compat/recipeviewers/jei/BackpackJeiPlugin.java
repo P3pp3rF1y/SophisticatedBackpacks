@@ -4,14 +4,19 @@ import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.handlers.IGuiContainerHandler;
+import mezz.jei.api.gui.ingredient.ICraftingGridHelper;
 import mezz.jei.api.helpers.IStackHelper;
+import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.IRecipeManager;
 import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.category.extensions.vanilla.crafting.ICraftingCategoryExtension;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
 import mezz.jei.api.registration.*;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.MenuType;
@@ -29,9 +34,11 @@ import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackSettingsScreen;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.BackpackRecipeViewerDisplays;
 import net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.DyeRecipesMaker;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SmithingBackpackUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.SettingsScreen;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.CraftingDisplaySpec;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayCatalog;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayContext;
@@ -53,6 +60,10 @@ import static net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.s
 @SuppressWarnings({"unused", "PMD.UnnecessaryImport"})
 @JeiPlugin
 public class BackpackJeiPlugin implements IModPlugin {
+	private static final ResourceLocation SLEEPING_UPGRADE_RECIPE_ID = SophisticatedBackpacks.getRL("sleeping_upgrade");
+	private static final ResourceLocation MATCHING_WOOL_DISPLAY_ID = SophisticatedBackpacks.getRL("sleeping_upgrade_matching_wool");
+	private static final ResourceLocation MIXED_WOOL_DISPLAY_ID = SophisticatedBackpacks.getRL("sleeping_upgrade_mixed_wool");
+
 	private static Consumer<IRecipeCatalystRegistration> additionalCatalystRegistrar = registration -> {
 	};
 	private IRecipeViewerDisplayCatalog catalog = null;
@@ -112,8 +123,17 @@ public class BackpackJeiPlugin implements IModPlugin {
 		registration.addRecipes(RecipeTypes.CRAFTING, catalog.getCraftingRecipes());
 		registration.addRecipes(RecipeTypes.CRAFTING,
 				catalog.getGlobalCraftingDisplays().stream()
-						.filter(view -> view.spec().hasCorrelatedVariants() && !view.spec().replacedRecipeIds().contains(view.spec().id()))
-						.map(view -> view.spec().recipe(view.variants())).toList());
+						.filter(view -> view.spec().hasCorrelatedVariants() && !view.spec().id().equals(MIXED_WOOL_DISPLAY_ID))
+						.filter(view -> view.spec().id().equals(SLEEPING_UPGRADE_RECIPE_ID) || !view.spec().replacedRecipeIds().contains(view.spec().id()))
+						.map(view -> withJeiDisplayId(view.spec()).recipe(view.variants())).toList());
+	}
+
+	private static CraftingDisplaySpec withJeiDisplayId(CraftingDisplaySpec spec) {
+		if (!spec.id().equals(SLEEPING_UPGRADE_RECIPE_ID)) {
+			return spec;
+		}
+		return new CraftingDisplaySpec(MATCHING_WOOL_DISPLAY_ID, spec.shapeless(), spec.width(), spec.height(), spec.baseIngredients(), spec.variants(),
+				spec.globalVariants(), spec.replacedRecipeIds(), spec.focusBehavior());
 	}
 
 	@Override
@@ -136,6 +156,33 @@ public class BackpackJeiPlugin implements IModPlugin {
 	public void registerVanillaCategoryExtensions(IVanillaCategoryExtensionRegistration registration) {
 		GroupedCraftingRecipeCategoryExtension.registerOnce(registration);
 		JeiCraftingSpecExtensionRegistrar.registerCraftingSpecExtensions(registration, this::getCatalog, stack -> stack.getItem() instanceof BackpackItem);
+		registration.getCraftingCategory().addCategoryExtension(SleepingUpgradeRecipe.class, recipe -> recipe.getId().equals(SLEEPING_UPGRADE_RECIPE_ID),
+				recipe -> new ICraftingCategoryExtension() {
+					@Override
+					public void setRecipe(IRecipeLayoutBuilder builder, ICraftingGridHelper grid, IFocusGroup focuses) {
+						grid.createAndSetInputs(builder, recipe.getIngredients().stream().map(ingredient -> List.of(ingredient.getItems())).toList(),
+								getWidth(), getHeight());
+						grid.createAndSetOutputs(builder, List.of(ClientRecipeHelper.getResultItem(recipe))).addRichTooltipCallback((slot, tooltip) -> {
+							tooltip.add(Component.translatable("jei.sophisticatedbackpacks.sleeping_upgrade.mixed_wool"));
+							tooltip.add(Component.translatable("jei.sophisticatedbackpacks.sleeping_upgrade.matching_wool"));
+						});
+					}
+
+					@Override
+					public ResourceLocation getRegistryName() {
+						return recipe.getId();
+					}
+
+					@Override
+					public int getWidth() {
+						return recipe.getRecipeWidth();
+					}
+
+					@Override
+					public int getHeight() {
+						return recipe.getRecipeHeight();
+					}
+				});
 		registration.getSmithingCategory().addExtension(SmithingBackpackUpgradeRecipe.class, new SmithingSpecCategoryExtension<>(
 				recipe -> getCatalog().getSmithingDisplaySpecReplacing(recipe).orElseThrow(), stack -> stack.getItem() instanceof BackpackItem));
 	}

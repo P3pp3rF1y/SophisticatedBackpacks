@@ -301,6 +301,8 @@
   "gui.sophisticatedbackpacks.upgrades.sleeping.tooltip": "Sleeping Upgrade Settings",
   "item.sophisticatedbackpacks.sleeping_upgrade": "Sleeping Upgrade",
   "item.sophisticatedbackpacks.sleeping_upgrade.tooltip": "Adds a sleeping bag to your backpack\nLets you place it on the ground and sleep in it",
+  "jei.sophisticatedbackpacks.sleeping_upgrade.mixed_wool": "Mixed wool gives the default color.",
+  "jei.sophisticatedbackpacks.sleeping_upgrade.matching_wool": "Three matching wool give that color.",
   "item.sophisticatedbackpacks.sleeping_bag_preview": "Sleeping Bag Preview",
   "block.sophisticatedbackpacks.sleeping_bag": "Sleeping Bag",
   "upgrade_group.sophisticatedbackpacks.sleeping": "Sleeping",
