@@ -10,6 +10,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ICapabilityProvider;
+import net.minecraftforge.common.util.LazyOptional;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModDataComponents;
@@ -25,6 +28,7 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class BackpackLegacyRegressionTest {
@@ -40,6 +44,18 @@ class BackpackLegacyRegressionTest {
 			Config.SERVER_SPEC.correct(config);
 			Config.SERVER_SPEC.acceptConfig(config);
 		}
+	}
+
+	@Test
+	void getCapabilityRejectsBackpackStackEmptiedAfterProviderCreation() {
+		ItemStack stack = new ItemStack(DIAMOND);
+		ICapabilityProvider provider = DIAMOND.initCapabilities(stack, null);
+		Capability<?> unsupported = Mockito.mock(Capability.class);
+		stack.setCount(0);
+
+		LazyOptional<?> result = provider.getCapability(unsupported);
+
+		assertFalse(result.isPresent());
 	}
 
 	@Test

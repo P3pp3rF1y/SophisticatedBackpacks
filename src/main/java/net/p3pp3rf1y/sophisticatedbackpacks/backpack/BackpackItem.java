@@ -419,21 +419,24 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 			@Nonnull
 			@Override
 			public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
-				if (stack.getCount() > 1) {
+				if (stack.getCount() != 1) {
 					return LazyOptional.empty();
 				}
 
-				initWrapper();
 				if (cap == CapabilityBackpackWrapper.getCapabilityInstance()) {
+					initWrapper();
 					return LazyOptional.of(() -> wrapper).cast();
 				} else if (cap == ForgeCapabilities.ITEM_HANDLER) {
+					initWrapper();
 					return LazyOptional.of(() -> wrapper.getInventoryForInputOutput()).cast();
 				} else if (cap == ForgeCapabilities.FLUID_HANDLER_ITEM && Boolean.TRUE.equals(Config.SERVER.itemFluidHandlerEnabled.get())) {
+					initWrapper();
 					return wrapper.getFluidHandler()
 							.<LazyOptional<T>>map(
 									handler -> LazyOptional.of(() -> wrapperForLinkedEndpoint ? new FluidHandlerItemWrapper(stack, handler) : handler).cast())
 							.orElseGet(LazyOptional::empty);
 				} else if (cap == ForgeCapabilities.ENERGY) {
+					initWrapper();
 					return wrapper.getEnergyStorage().<LazyOptional<T>>map(storage -> LazyOptional.of(() -> storage).cast()).orElseGet(LazyOptional::empty);
 				}
 				return LazyOptional.empty();
