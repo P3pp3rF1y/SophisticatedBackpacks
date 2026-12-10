@@ -12,9 +12,12 @@ import me.shedaniel.rei.api.client.registry.screen.ScreenRegistry;
 import me.shedaniel.rei.api.client.registry.transfer.TransferHandlerRegistry;
 import me.shedaniel.rei.api.common.category.CategoryIdentifier;
 import me.shedaniel.rei.api.common.display.Display;
+import me.shedaniel.rei.api.common.entry.EntryIngredient;
 import me.shedaniel.rei.api.common.entry.EntryStack;
+import me.shedaniel.rei.api.common.entry.type.VanillaEntryTypes;
 import me.shedaniel.rei.api.common.util.EntryStacks;
 import me.shedaniel.rei.forge.REIPluginClient;
+import me.shedaniel.rei.plugin.client.displays.ClientsidedCraftingDisplay;
 import me.shedaniel.rei.plugin.common.BuiltinPlugin;
 import me.shedaniel.rei.plugin.common.displays.DefaultSmithingDisplay;
 import me.shedaniel.rei.plugin.common.displays.crafting.DefaultCraftingDisplay;
@@ -30,7 +33,9 @@ import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackSettingsScreen;
 import net.p3pp3rf1y.sophisticatedbackpacks.common.gui.BackpackContainer;
 import net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.BackpackRecipeViewerDisplays;
 import net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common.DyeRecipesMaker;
+import net.p3pp3rf1y.sophisticatedbackpacks.crafting.SleepingUpgradeRecipe;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
+import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.ClientRecipeHelper;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayCatalog;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.IRecipeViewerDisplayContext;
 import net.p3pp3rf1y.sophisticatedcore.compat.recipeviewers.common.RecipeViewerDisplayCatalog;
@@ -126,6 +131,9 @@ public class BackpackReiClientPlugin implements REIClientPlugin {
 	public void registerDisplays(DisplayRegistry registry) {
 		Map<Item, PropertyBasedSubtypeInterpreter> subtypeInterpreters = getSubtypeInterpreters();
 		IRecipeViewerDisplayCatalog catalog = createCatalog(subtypeInterpreters);
+		var rawSleepingUpgradeDisplay = ClientRecipeHelper.getRecipe(SophisticatedBackpacks.getIdentifier("sleeping_upgrade"))
+				.filter(holder -> holder.value() instanceof SleepingUpgradeRecipe).filter(catalog::replacesCraftingRecipe).map(DefaultCraftingDisplay::of)
+				.filter(ClientsidedCraftingDisplay.Shaped.class::isInstance).map(ClientsidedCraftingDisplay.Shaped.class::cast);
 		registry.registerGlobalDisplayGenerator(
 				new GroupedCraftingReiDisplayGenerator(() -> catalog, DyeRecipesMaker::canShowDyeUsagesFor, DyeRecipesMaker::canShowDyeRecipesFor));
 		registry.registerGlobalDisplayGenerator(new CraftingSpecReiDisplayGenerator(() -> catalog, stack -> stack.getItem() instanceof BackpackItem,
@@ -139,6 +147,13 @@ public class BackpackReiClientPlugin implements REIClientPlugin {
 					&& catalog.getCraftingSpecs().stream().anyMatch(spec -> spec.replacedRecipeIds().contains(display.getDisplayLocation().get()))) {
 				return EventResult.interruptFalse();
 			}
+			// REI's fallback for the wrapper has no recipe location, even after display sync.
+			if (display instanceof ClientsidedCraftingDisplay.Shaped shaped && shaped.recipeDisplayId().isEmpty()
+					&& rawSleepingUpgradeDisplay.filter(raw -> raw.getWidth() == shaped.getWidth() && raw.getHeight() == shaped.getHeight()
+							&& sameEntries(raw.getInputEntries(), shaped.getInputEntries()) && sameEntries(raw.getOutputEntries(), shaped.getOutputEntries()))
+							.isPresent()) {
+				return EventResult.interruptFalse();
+			}
 			if (display instanceof DefaultSmithingDisplay smithingDisplay && smithingDisplay.getDisplayLocation().isPresent()) {
 				String path = smithingDisplay.getDisplayLocation().get().getPath();
 				if (!path.startsWith("backpack_smithing_upgrade_grouped/") && path.contains("netherite_backpack")) {
@@ -147,8 +162,29 @@ public class BackpackReiClientPlugin implements REIClientPlugin {
 			}
 			return EventResult.pass();
 		});
-		catalog.getGlobalCraftingDisplays().stream().filter(view -> view.spec().hasCorrelatedVariants())
-				.map(view -> new CraftingSpecReiDisplay(view.spec(), view.variants())).forEach(registry::add);
+	}
+
+	private static boolean sameEntries(List<EntryIngredient> first, List<EntryIngredient> second) {
+		if (first.size() != second.size()) {
+			return false;
+		}
+		for (int slot = 0; slot < first.size(); slot++) {
+			EntryIngredient firstSlot = first.get(slot);
+			EntryIngredient secondSlot = second.get(slot);
+			if (firstSlot.size() != secondSlot.size()) {
+				return false;
+			}
+			for (int index = 0; index < firstSlot.size(); index++) {
+				EntryStack<?> firstEntry = firstSlot.get(index);
+				EntryStack<?> secondEntry = secondSlot.get(index);
+				if (firstEntry.getType() != VanillaEntryTypes.ITEM || secondEntry.getType() != VanillaEntryTypes.ITEM
+						|| !(firstEntry.getValue() instanceof ItemStack firstStack) || !(secondEntry.getValue() instanceof ItemStack secondStack)
+						|| !ItemStack.matches(firstStack, secondStack)) {
+					return false;
+				}
+			}
+		}
+		return true;
 	}
 
 	private static IRecipeViewerDisplayCatalog createCatalog(Map<Item, PropertyBasedSubtypeInterpreter> subtypeInterpreters) {
