@@ -148,7 +148,12 @@ public class ClientEventHandler {
 		// noinspection unchecked
 		event.registerEntityModifier((Class<EntityRenderer<LivingEntity, LivingEntityRenderState>>) (Class<?>) LivingEntityRenderer.class, (entity, state) -> {
 			BackpackLayerRenderer.RENDER_STATE_MODIFIER.accept(entity, state);
-			if (entity instanceof Player && entity.isSleeping()) {
+			if (entity instanceof Player player && player.isSleeping()) {
+				Minecraft minecraft = Minecraft.getInstance();
+				if (player == minecraft.player && player == minecraft.getCameraEntity() && minecraft.options.getCameraType().isFirstPerson()) {
+					// Keep the attached camera and the avatar at the same native sleeping position.
+					return;
+				}
 				entity.getSleepingPos().filter(pos -> entity.level().getBlockState(pos).getBlock() instanceof SleepingBagBlock)
 						.ifPresent(pos -> state.y = pos.getY() + 4.0 / 16);
 			}
