@@ -19,7 +19,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.GrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -29,7 +28,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.bus.api.EventPriority;
-import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.BlockSnapshot;
 import net.neoforged.neoforge.event.EventHooks;
@@ -39,7 +37,6 @@ import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
-import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
@@ -762,23 +759,6 @@ public final class SleepingBagService {
 				reconcileDeployment(level, value);
 			}
 		}, () -> level.removeBlock(pos, false));
-	}
-
-	public static boolean isSimpleTerrain(Level level, BlockPos pos) {
-		BlockState state = level.getBlockState(pos);
-		if (Config.SERVER.noInteractionBlocks.isBlockInteractionDisallowed(state.getBlock()) || state.hasBlockEntity()
-				|| state.getMenuProvider(level, pos) != null || !(state.getBlock().getClass() == Block.class || state.getBlock() instanceof GrassBlock)) {
-			return false;
-		}
-		if (level.getCapability(Capabilities.Item.BLOCK, pos, null) != null) {
-			return false;
-		}
-		for (Direction side : Direction.values()) {
-			if (level.getCapability(Capabilities.Item.BLOCK, pos, side) != null) {
-				return false;
-			}
-		}
-		return true;
 	}
 
 	public enum Message {
