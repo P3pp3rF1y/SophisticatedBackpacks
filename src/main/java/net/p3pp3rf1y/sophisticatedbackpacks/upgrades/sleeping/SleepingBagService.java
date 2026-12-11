@@ -18,7 +18,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.GrassBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -39,7 +38,6 @@ import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
-import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
@@ -773,12 +771,6 @@ public final class SleepingBagService {
 				reconcileDeployment(level, value);
 			}
 		}, () -> level.removeBlock(pos, false));
-	}
-
-	public static boolean isSimpleTerrain(Level level, BlockPos pos) {
-		BlockState state = level.getBlockState(pos);
-		return !Config.SERVER.noInteractionBlocks.isBlockInteractionDisallowed(state.getBlock()) && !state.hasBlockEntity()
-				&& state.getMenuProvider(level, pos) == null && (state.getBlock().getClass() == Block.class || state.getBlock() instanceof GrassBlock);
 	}
 
 	public enum Message {

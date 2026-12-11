@@ -69,7 +69,7 @@ public class InventoryInteractionMessage {
 		if (SleepingBagService.tryPackDeploymentAt(player, pos)) {
 			return true;
 		}
-		if (source == null || !SleepingBagService.isSimpleTerrain(player.level(), pos)) {
+		if (source == null) {
 			return false;
 		}
 		ItemStack backpack = source.getStack(player);
