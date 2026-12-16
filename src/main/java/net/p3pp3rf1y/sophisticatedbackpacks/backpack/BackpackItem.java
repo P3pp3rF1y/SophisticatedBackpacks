@@ -131,7 +131,7 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 	public void addCreativeTabItems(Consumer<ItemStack> itemConsumer) {
 		super.addCreativeTabItems(itemConsumer);
 
-		if (this != ModItems.BACKPACK.get() || !net.p3pp3rf1y.sophisticatedcore.Config.COMMON.enabledItems.isItemEnabled(this)) {
+		if (this != ModItems.BACKPACK.get() || !net.p3pp3rf1y.sophisticatedcore.Config.COMMON.disabledItems.isItemEnabled(this)) {
 			return;
 		}
 
