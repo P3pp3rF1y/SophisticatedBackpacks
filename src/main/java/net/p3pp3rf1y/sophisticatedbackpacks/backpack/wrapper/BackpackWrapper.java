@@ -360,6 +360,11 @@ public class BackpackWrapper implements IBackpackWrapper {
 						getBackpackStack().set(ModCoreDataComponents.RENDER_DATA, renderData.copy());
 						getSaveHandler.get().run();
 					});
+		} else if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER) {
+			RenderData syncedRenderData = backpack.getOrDefault(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY);
+			if (!renderDataHandler.getData().equals(syncedRenderData)) {
+				renderDataHandler.reloadFrom(syncedRenderData);
+			}
 		}
 		renderDataValidationPending = true;
 		if (!contentsSource.usesCanonicalSlotNumbers() && previousNumberOfInventorySlots >= 0
