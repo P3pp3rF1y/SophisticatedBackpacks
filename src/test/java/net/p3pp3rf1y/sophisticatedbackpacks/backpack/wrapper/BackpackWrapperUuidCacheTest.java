@@ -44,9 +44,12 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.StorageWrapperRepository;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ILinkedStorageContents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
+import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderDataHandler;
 import net.p3pp3rf1y.sophisticatedcore.settings.itemdisplay.ItemDisplaySettingsCategory;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeHandler;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.cooking.CookingUpgradeClientData;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.jukebox.JukeboxUpgradeClientData;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -60,6 +63,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -101,6 +105,107 @@ class BackpackWrapperUuidCacheTest {
 		StorageWrapperRepository.clearCache();
 		storageUuids.forEach(BackpackStorage.get()::removeBackpackContents);
 		storageUuids.clear();
+	}
+
+	@Test
+	void fromStackRefreshesClientUpgradeActivityWithoutSavingTheProjection() {
+		ItemStack stack = new ItemStack(ModItems.BACKPACK.get());
+		stack.set(ModCoreDataComponents.STORAGE_UUID, UUID.randomUUID());
+		IBackpackWrapper wrapper = BackpackWrapper.fromStack(stack);
+		RenderDataHandler handler = wrapper.getRenderDataHandler();
+		AtomicInteger renderChanges = new AtomicInteger();
+		handler.setRenderDataChangeListener(renderChanges::incrementAndGet);
+		RenderData activeData = RenderData.EMPTY.withUpgradeClientData(JukeboxUpgradeClientData.TYPE, new JukeboxUpgradeClientData(true))
+				.withUpgradeClientData(CookingUpgradeClientData.TYPE, new CookingUpgradeClientData(true));
+		ItemStack syncedStack = stack.copy();
+		syncedStack.set(ModCoreDataComponents.RENDER_DATA, activeData);
+
+		IBackpackWrapper reboundWrapper = BackpackWrapper.fromStack(syncedStack);
+
+		assertSame(wrapper, reboundWrapper);
+		assertSame(handler, wrapper.getRenderDataHandler());
+		assertEquals(new JukeboxUpgradeClientData(true), handler.getUpgradeClientData().get(JukeboxUpgradeClientData.TYPE));
+		assertEquals(new CookingUpgradeClientData(true), handler.getUpgradeClientData().get(CookingUpgradeClientData.TYPE));
+		assertSame(activeData, syncedStack.get(ModCoreDataComponents.RENDER_DATA));
+		assertEquals(0, renderChanges.get());
+	}
+
+	@Test
+	void fromStackClearsClientUpgradeActivityWhenTheProjectionIsRemoved() {
+		ItemStack stack = new ItemStack(ModItems.BACKPACK.get());
+		stack.set(ModCoreDataComponents.STORAGE_UUID, UUID.randomUUID());
+		stack.set(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY.withUpgradeClientData(JukeboxUpgradeClientData.TYPE, new JukeboxUpgradeClientData(true)));
+		IBackpackWrapper wrapper = BackpackWrapper.fromStack(stack);
+		RenderDataHandler handler = wrapper.getRenderDataHandler();
+		AtomicInteger renderChanges = new AtomicInteger();
+		handler.setRenderDataChangeListener(renderChanges::incrementAndGet);
+		ItemStack syncedStack = stack.copy();
+		syncedStack.remove(ModCoreDataComponents.RENDER_DATA);
+
+		IBackpackWrapper inactiveWrapper = BackpackWrapper.fromStack(syncedStack);
+
+		assertSame(wrapper, inactiveWrapper);
+		assertSame(handler, wrapper.getRenderDataHandler());
+		assertTrue(handler.getUpgradeClientData().isEmpty());
+		assertFalse(syncedStack.has(ModCoreDataComponents.RENDER_DATA));
+		assertEquals(0, renderChanges.get());
+	}
+
+	@Test
+	void fromStackKeepsRenderWritesBoundToTheLatestClientStack() {
+		ItemStack stack = new ItemStack(ModItems.BACKPACK.get());
+		stack.set(ModCoreDataComponents.STORAGE_UUID, UUID.randomUUID());
+		IBackpackWrapper wrapper = BackpackWrapper.fromStack(stack);
+		RenderDataHandler handler = wrapper.getRenderDataHandler();
+		AtomicInteger renderChanges = new AtomicInteger();
+		handler.setRenderDataChangeListener(renderChanges::incrementAndGet);
+		ItemStack syncedStack = stack.copy();
+		BackpackWrapper.fromStack(syncedStack);
+
+		handler.setBatteryRenderData(new RenderData.BatteryRenderData(0.5F));
+
+		assertEquals(1, renderChanges.get());
+		assertTrue(syncedStack.get(ModCoreDataComponents.RENDER_DATA).battery().isPresent());
+		assertFalse(stack.has(ModCoreDataComponents.RENDER_DATA));
+	}
+
+	@Test
+	void fromStackKeepsClientRenderSnapshotWhenIncomingDataIsEquivalent() {
+		ItemStack stack = new ItemStack(ModItems.BACKPACK.get());
+		stack.set(ModCoreDataComponents.STORAGE_UUID, UUID.randomUUID());
+		stack.set(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY.withUpgradeClientData(JukeboxUpgradeClientData.TYPE, new JukeboxUpgradeClientData(true)));
+		IBackpackWrapper wrapper = BackpackWrapper.fromStack(stack);
+		RenderData originalData = wrapper.getRenderDataHandler().getData();
+		ItemStack syncedStack = stack.copy();
+		syncedStack.set(ModCoreDataComponents.RENDER_DATA, originalData.copy());
+
+		IBackpackWrapper reboundWrapper = BackpackWrapper.fromStack(syncedStack);
+
+		assertSame(wrapper, reboundWrapper);
+		assertSame(originalData, wrapper.getRenderDataHandler().getData());
+	}
+
+	@Test
+	void fromStackKeepsAuthoritativeServerRenderDataWhenStackProjectionDiffers() throws Throwable {
+		runOnServerThread(() -> {
+			ItemStack stack = new ItemStack(ModItems.BACKPACK.get());
+			stack.set(ModCoreDataComponents.STORAGE_UUID, UUID.randomUUID());
+			stack.set(ModCoreDataComponents.RENDER_DATA,
+					RenderData.EMPTY.withUpgradeClientData(CookingUpgradeClientData.TYPE, new CookingUpgradeClientData(true)));
+			IBackpackWrapper wrapper = BackpackWrapper.fromStack(stack);
+			RenderDataHandler handler = wrapper.getRenderDataHandler();
+			RenderData originalData = handler.getData();
+			ItemStack copiedStack = stack.copy();
+			copiedStack.set(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY);
+
+			IBackpackWrapper reboundWrapper = BackpackWrapper.fromStack(copiedStack);
+
+			assertSame(wrapper, reboundWrapper);
+			assertSame(handler, wrapper.getRenderDataHandler());
+			assertSame(originalData, handler.getData());
+			assertEquals(new CookingUpgradeClientData(true), handler.getUpgradeClientData().get(CookingUpgradeClientData.TYPE));
+			assertSame(RenderData.EMPTY, copiedStack.get(ModCoreDataComponents.RENDER_DATA));
+		});
 	}
 
 	@Test
@@ -1253,8 +1358,10 @@ class BackpackWrapperUuidCacheTest {
 				thrown.set(t);
 			}
 		}, "backpack-wrapper-uuid-cache-test");
+		thread.setDaemon(true);
 		thread.start();
-		thread.join();
+		thread.join(30_000);
+		assertFalse(thread.isAlive(), "Server-thread test did not finish within 30 seconds");
 
 		if (thrown.get() != null) {
 			throw thrown.get();

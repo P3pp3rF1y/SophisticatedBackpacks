@@ -14,6 +14,7 @@ import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.server.packs.resources.CloseableResourceManager;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.Level;
@@ -170,7 +171,7 @@ class BackpackRecipeViewerDisplaySpecTest {
 		SingleColorDyeRecipeSpec ironBackpackDyeSpec = createCatalog().getGroupedCraftingSpecs().stream()
 				.filter(spec -> spec.sourceStacks().stream().anyMatch(stack -> stack.is(ModItems.IRON_BACKPACK.get()))).findFirst().orElseThrow();
 		ItemStack redIronBackpack = new ItemStack(ModItems.IRON_BACKPACK.get());
-		BackpackItem.setColors(redIronBackpack, DyeColor.RED.getTextureDiffuseColor(), DyeColor.RED.getTextureDiffuseColor());
+		BackpackItem.setColors(redIronBackpack, CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.RED), CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.RED));
 		redIronBackpack.set(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, 54);
 		redIronBackpack.set(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, 2);
 
@@ -199,7 +200,7 @@ class BackpackRecipeViewerDisplaySpecTest {
 
 			assertTrue(matches);
 			assertTrue(result.is(ModItems.SLEEPING_UPGRADE.get()));
-			assertEquals(DyeColor.RED.getTextureDiffuseColor() & 0xFFFFFF, SleepingUpgradeItem.getColor(result));
+			assertEquals(CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.RED) & 0xFFFFFF, SleepingUpgradeItem.getColor(result));
 		}
 	}
 
@@ -236,7 +237,7 @@ class BackpackRecipeViewerDisplaySpecTest {
 		ItemStack undyedUpgrade = new ItemStack(ModItems.SLEEPING_UPGRADE.get());
 		Map<Item, Integer> woolTints = Arrays.stream(DyeColor.values())
 				.collect(Collectors.toMap(color -> BuiltInRegistries.ITEM.getValue(Identifier.withDefaultNamespace(color.getName() + "_wool")),
-						color -> color.getTextureDiffuseColor() & 0xFFFFFF));
+						color -> CommonColors.TEXTURE_TINT_COLORS.pick(color) & 0xFFFFFF));
 
 		List<CraftingDisplayView> cards = catalog.getGlobalCraftingDisplays().stream().filter(view -> view.spec().replacedRecipeIds().contains(recipeId))
 				.toList();
@@ -272,7 +273,7 @@ class BackpackRecipeViewerDisplaySpecTest {
 		ItemStack redWool = new ItemStack(Items.WOOL.red());
 		ItemStack undyedUpgrade = new ItemStack(ModItems.SLEEPING_UPGRADE.get());
 		ItemStack redUpgrade = undyedUpgrade.copy();
-		SleepingUpgradeItem.setColor(redUpgrade, DyeColor.RED.getTextureDiffuseColor());
+		SleepingUpgradeItem.setColor(redUpgrade, CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.RED));
 
 		List<CraftingDisplayView> usages = catalog.getCraftingUsagesFor(redWool).stream().filter(view -> view.spec().hasCorrelatedVariants()).toList();
 		List<CraftingDisplayView> redRecipes = catalog.getCraftingRecipesFor(redUpgrade).stream().filter(view -> !view.spec().shapeless()).toList();
@@ -327,7 +328,7 @@ class BackpackRecipeViewerDisplaySpecTest {
 		ItemStack upgrade = new ItemStack(ModItems.SLEEPING_UPGRADE.get());
 		PropertyBasedSubtypeInterpreter subtype = SubtypeInterpreters.getSubtypeInterpreters().get(upgrade.getItem());
 		Map<Item, Integer> expectedTints = Arrays.stream(DyeColor.values())
-				.collect(Collectors.toMap(BackpackRecipeViewerDisplaySpecTest::dyeItem, color -> color.getTextureDiffuseColor() & 0xFFFFFF));
+				.collect(Collectors.toMap(BackpackRecipeViewerDisplaySpecTest::dyeItem, color -> CommonColors.TEXTURE_TINT_COLORS.pick(color) & 0xFFFFFF));
 		ItemStack redDye = new ItemStack(Items.DYE.red());
 
 		GroupedCraftingRecipe display = spec.getUsagesFor(upgrade).getFirst().value();
@@ -343,7 +344,7 @@ class BackpackRecipeViewerDisplaySpecTest {
 		assertTrue(display.getVariants().stream().allMatch(variant -> variant.result().is(ModItems.SLEEPING_UPGRADE.get())));
 		assertEquals(2, display.getInputSlots().size());
 		assertSameStack(upgrade, display.getInputSlots().getFirst().getFirst());
-		assertEquals(DyeColor.RED.getTextureDiffuseColor() & 0xFFFFFF, SleepingUpgradeItem.getColor(redResult));
+		assertEquals(CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.RED) & 0xFFFFFF, SleepingUpgradeItem.getColor(redResult));
 		assertTrue(DyeRecipesMaker.canShowDyeRecipesFor(redResult));
 		assertNotNull(subtype.getComparableData(redResult));
 		assertSameStack(redDye, focusedRecipe.getInputSlots().get(1).getFirst());

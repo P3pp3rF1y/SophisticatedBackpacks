@@ -51,7 +51,7 @@ public class BackpackScreen extends StorageScreenBase<BackpackContainer> impleme
 	}
 
 	private boolean mouseNotOverBackpack() {
-		Slot selectedSlot = getHoveredSlot();
+		Slot selectedSlot = getRawHoveredSlot();
 		return selectedSlot == null || !(selectedSlot.getItem().getItem() instanceof BackpackItem);
 	}
 

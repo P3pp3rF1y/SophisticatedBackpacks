@@ -1,7 +1,6 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -19,10 +18,10 @@ import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointStackS
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupManager;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageGroupsSavedData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageHostDescriptor;
-import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageHostFactories;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageStackLifecycle;
 
 import java.util.Optional;
+import java.util.UUID;
 
 public final class BackpackLinkedStorageResolver {
 	private BackpackLinkedStorageResolver() {
@@ -35,29 +34,7 @@ public final class BackpackLinkedStorageResolver {
 		LinkedStorageEndpointData endpoint = stack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
 		if (!(level instanceof ServerLevel serverLevel)) {
 			Optional<ILinkedStorageContents> contents = ClientLinkedStorageContents.getContents(endpoint.groupId());
-			if (contents.isEmpty()) {
-				return Optional.empty();
-			}
-			Optional<CompoundTag> descriptor = ClientLinkedStorageContents.getHostDescriptor(endpoint.groupId());
-			if (descriptor.isPresent() && !descriptor.get().isEmpty()) {
-				CompoundTag hostDescriptor = descriptor.get();
-				return hostDescriptor.getString(LinkedStorageHostDescriptor.FACTORY_ID_TAG).map(Identifier::parse).flatMap(LinkedStorageHostFactories::get)
-						.map(factory -> factory.create(contents.get(),
-								hostDescriptor.getCompound(LinkedStorageHostDescriptor.VIRTUAL_CARRIER_TAG).orElseThrow()))
-						.filter(IStorageWrapper.class::isInstance).map(IStorageWrapper.class::cast)
-						.map(host -> new LinkedStorageBackpackWrapper(new BackpackWrapper(stack), host));
-			}
-			ItemStack virtualCarrier = stack.copy();
-			LinkedStorageStackLifecycle.clear(virtualCarrier);
-			virtualCarrier.remove(ModCoreDataComponents.STORAGE_UUID);
-			ClientLinkedStorageContents.getInventorySlots(endpoint.groupId())
-					.ifPresent(inventorySlots -> virtualCarrier.set(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, inventorySlots));
-			ClientLinkedStorageContents.getUpgradeSlots(endpoint.groupId())
-					.ifPresent(upgradeSlots -> virtualCarrier.set(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, upgradeSlots));
-			ClientLinkedStorageContents.getColumnsTaken(endpoint.groupId())
-					.ifPresent(columnsTaken -> virtualCarrier.set(ModDataComponents.COLUMNS_TAKEN, columnsTaken));
-			return Optional
-					.of(new LinkedStorageBackpackWrapper(new BackpackWrapper(stack), new BackpackLinkedStorageHostWrapper(contents.get(), virtualCarrier)));
+			return contents.flatMap(clientContents -> resolveClient(endpoint.groupId(), stack, clientContents));
 		}
 		return resolveStorageHost(serverLevel, stack, false, true).map(host -> {
 			LinkedStorageGroupManager manager = LinkedStorageGroupsSavedData.get(serverLevel).manager();
@@ -65,6 +42,38 @@ public final class BackpackLinkedStorageResolver {
 			facade.setGroupChangeSubscription(manager.subscribeToGroupChanges(endpoint.groupId(), facade::onCanonicalContentsChanged));
 			return facade;
 		});
+	}
+
+	public static Optional<IBackpackWrapper> resolvePreview(ItemStack stack) {
+		LinkedStorageEndpointData endpoint = stack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		return endpoint == null
+				? Optional.empty()
+				: ClientLinkedStorageContents.resolvePreviewHost(endpoint.groupId())
+						.map(host -> new LinkedStorageBackpackWrapper(BackpackWrapper.createDetachedWrapper(stack), host));
+	}
+
+	private static Optional<IBackpackWrapper> resolveClient(UUID groupId, ItemStack stack, ILinkedStorageContents contents) {
+		Optional<CompoundTag> descriptor = ClientLinkedStorageContents.getHostDescriptor(groupId);
+		BackpackWrapper physicalWrapper = new BackpackWrapper(stack);
+		if (descriptor.filter(tag -> !tag.isEmpty()).isPresent()) {
+			CompoundTag hostDescriptor = descriptor.orElseThrow();
+			if (hostDescriptor.getString(LinkedStorageHostDescriptor.FACTORY_ID_TAG).filter(BackpackLinkedStorageHostWrapper.FACTORY_ID.toString()::equals)
+					.isPresent()
+					&& hostDescriptor.getCompound(LinkedStorageHostDescriptor.VIRTUAL_CARRIER_TAG)
+							.filter(BackpackLinkedStorageHostWrapper::isValidClientCarrier).isEmpty()) {
+				return Optional.empty();
+			}
+			return ClientLinkedStorageContents.resolveHost(groupId, contents).map(host -> new LinkedStorageBackpackWrapper(physicalWrapper, host));
+		}
+		ItemStack virtualCarrier = stack.copy();
+		LinkedStorageStackLifecycle.clear(virtualCarrier);
+		virtualCarrier.remove(ModCoreDataComponents.STORAGE_UUID);
+		ClientLinkedStorageContents.getInventorySlots(groupId)
+				.ifPresent(inventorySlots -> virtualCarrier.set(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, inventorySlots));
+		ClientLinkedStorageContents.getUpgradeSlots(groupId)
+				.ifPresent(upgradeSlots -> virtualCarrier.set(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, upgradeSlots));
+		ClientLinkedStorageContents.getColumnsTaken(groupId).ifPresent(columnsTaken -> virtualCarrier.set(ModDataComponents.COLUMNS_TAKEN, columnsTaken));
+		return Optional.of(new LinkedStorageBackpackWrapper(physicalWrapper, new BackpackLinkedStorageHostWrapper(contents, virtualCarrier)));
 	}
 
 	public static IBackpackWrapper resolveOrCreate(Level level, ItemStack stack) {

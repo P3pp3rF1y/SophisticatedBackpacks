@@ -17,6 +17,7 @@ import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -58,8 +59,8 @@ public class BackpackRecipeProvider extends RecipeProvider {
 	@Override
 	protected void buildRecipes() {
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.BACKPACK.get(), BasicBackpackRecipe::new).pattern("SLS").pattern("SCS").pattern("LLL")
-				.define('L', Tags.Items.LEATHERS).define('C', Tags.Items.CHESTS_WOODEN).define('S', Tags.Items.STRINGS).unlockedBy("has_leather", hasLeather())
-				.save(output);
+				.define('L', Tags.Items.LEATHERS).define('C', Tags.BlockItems.CHESTS_WOODEN.item()).define('S', Tags.Items.STRINGS)
+				.unlockedBy("has_leather", hasLeather()).save(output);
 
 		SpecialRecipeBuilder.special(() -> BackpackDyeRecipe.INSTANCE).save(output, SophisticatedBackpacks.getRegistryName("backpack_dye"));
 		RecipeOutput sleepingUpgradeOutput = output.withConditions(new ItemEnabledCondition(SophisticatedBackpacks.getIdentifier("sleeping_upgrade")));
@@ -137,7 +138,7 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.define('C', ModItems.COMPACTING_UPGRADE.get()).unlockedBy("has_compacting_upgrade", has(ModItems.COMPACTING_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.VOID_UPGRADE.get()).pattern(" E ").pattern("OBO").pattern("ROR").define('B', ModItems.UPGRADE_BASE.get())
-				.define('E', Tags.Items.ENDER_PEARLS).define('O', Tags.Items.OBSIDIANS).define('R', Tags.Items.DUSTS_REDSTONE)
+				.define('E', Tags.Items.ENDER_PEARLS).define('O', Tags.BlockItems.OBSIDIANS.item()).define('R', Tags.Items.DUSTS_REDSTONE)
 				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.ADVANCED_VOID_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern(" D ").pattern("GVG").pattern("RRR")
@@ -145,7 +146,7 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.define('V', ModItems.VOID_UPGRADE.get()).unlockedBy("has_void_upgrade", has(ModItems.VOID_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.RESTOCK_UPGRADE.get()).pattern(" P ").pattern("IBI").pattern("RCR")
-				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.Items.CHESTS_WOODEN).define('I', Tags.Items.INGOTS_IRON)
+				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.BlockItems.CHESTS_WOODEN.item()).define('I', Tags.Items.INGOTS_IRON)
 				.define('R', Tags.Items.DUSTS_REDSTONE).define('P', Items.STICKY_PISTON).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get()))
 				.save(output);
 
@@ -154,7 +155,7 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.define('V', ModItems.RESTOCK_UPGRADE.get()).unlockedBy("has_restock_upgrade", has(ModItems.RESTOCK_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.DEPOSIT_UPGRADE.get()).pattern(" P ").pattern("IBI").pattern("RCR")
-				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.Items.CHESTS_WOODEN).define('I', Tags.Items.INGOTS_IRON)
+				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.BlockItems.CHESTS_WOODEN.item()).define('I', Tags.Items.INGOTS_IRON)
 				.define('R', Tags.Items.DUSTS_REDSTONE).define('P', Items.PISTON).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.ADVANCED_DEPOSIT_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern(" D ").pattern("GVG").pattern("RRR")
@@ -162,7 +163,7 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.define('V', ModItems.DEPOSIT_UPGRADE.get()).unlockedBy("has_deposit_upgrade", has(ModItems.DEPOSIT_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.REFILL_UPGRADE.get()).pattern(" E ").pattern("IBI").pattern("RCR")
-				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.Items.CHESTS_WOODEN).define('I', Tags.Items.INGOTS_IRON)
+				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.BlockItems.CHESTS_WOODEN.item()).define('I', Tags.Items.INGOTS_IRON)
 				.define('R', Tags.Items.DUSTS_REDSTONE).define('E', Tags.Items.ENDER_PEARLS).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get()))
 				.save(output);
 
@@ -187,73 +188,73 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.define('S', ModItems.SMELTING_UPGRADE.get()).unlockedBy(HAS_SMELTING_UPGRADE, has(ModItems.SMELTING_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.CRAFTING_UPGRADE.get()).pattern(" T ").pattern("IBI").pattern(" C ")
-				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.Items.CHESTS).define('I', Tags.Items.INGOTS_IRON).define('T', Items.CRAFTING_TABLE)
-				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
+				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.BlockItems.CHESTS.item()).define('I', Tags.Items.INGOTS_IRON)
+				.define('T', Items.CRAFTING_TABLE).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STONECUTTER_UPGRADE.get()).pattern(" S ").pattern("IBI").pattern(" R ")
 				.define('B', ModItems.UPGRADE_BASE.get()).define('R', Tags.Items.DUSTS_REDSTONE).define('I', Tags.Items.INGOTS_IRON)
 				.define('S', Items.STONECUTTER).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_STARTER_TIER.get()).pattern("CCC").pattern("CBC").pattern("CCC")
-				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.Items.STORAGE_BLOCKS_COPPER)
+				.define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.BlockItems.STORAGE_BLOCKS_COPPER.item())
 				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_1.get()).pattern("III").pattern("IBI").pattern("III")
-				.define('B', ModItems.UPGRADE_BASE.get()).define('I', Tags.Items.STORAGE_BLOCKS_IRON)
+				.define('B', ModItems.UPGRADE_BASE.get()).define('I', Tags.BlockItems.STORAGE_BLOCKS_IRON.item())
 				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_1.get()).pattern(" I ").pattern("ISI").pattern(" I ")
-				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER.get()).define('I', Tags.Items.STORAGE_BLOCKS_IRON)
+				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER.get()).define('I', Tags.BlockItems.STORAGE_BLOCKS_IRON.item())
 				.unlockedBy("has_stack_upgrade_starter_tier", has(ModItems.STACK_UPGRADE_STARTER_TIER.get()))
 				.save(output, ResourceKey.create(Registries.RECIPE, SophisticatedBackpacks.getIdentifier("stack_upgrade_tier_1_from_starter")));
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_2.get()).pattern("GGG").pattern("GSG").pattern("GGG")
-				.define('S', ModItems.STACK_UPGRADE_TIER_1.get()).define('G', Tags.Items.STORAGE_BLOCKS_GOLD)
+				.define('S', ModItems.STACK_UPGRADE_TIER_1.get()).define('G', Tags.BlockItems.STORAGE_BLOCKS_GOLD.item())
 				.unlockedBy("has_stack_upgrade_tier_1", has(ModItems.STACK_UPGRADE_TIER_1.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_3.get()).pattern("DDD").pattern("DSD").pattern("DDD")
-				.define('S', ModItems.STACK_UPGRADE_TIER_2.get()).define('D', Tags.Items.STORAGE_BLOCKS_DIAMOND)
+				.define('S', ModItems.STACK_UPGRADE_TIER_2.get()).define('D', Tags.BlockItems.STORAGE_BLOCKS_DIAMOND.item())
 				.unlockedBy("has_stack_upgrade_tier_2", has(ModItems.STACK_UPGRADE_TIER_2.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_4.get()).pattern("NNN").pattern("NSN").pattern("NNN")
-				.define('S', ModItems.STACK_UPGRADE_TIER_3.get()).define('N', Tags.Items.STORAGE_BLOCKS_NETHERITE)
+				.define('S', ModItems.STACK_UPGRADE_TIER_3.get()).define('N', Tags.BlockItems.STORAGE_BLOCKS_NETHERITE.item())
 				.unlockedBy("has_stack_upgrade_tier_3", has(ModItems.STACK_UPGRADE_TIER_3.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_1_CONVERSION.get()).pattern(" I ").pattern("ILI").pattern(" I ")
-				.define('L', Items.LEATHER).define('I', Tags.Items.STORAGE_BLOCKS_IRON)
+				.define('L', Items.LEATHER).define('I', Tags.BlockItems.STORAGE_BLOCKS_IRON.item())
 				.unlockedBy("has_stack_upgrade_starter_tier", has(ModItems.STACK_UPGRADE_STARTER_TIER.get())).save(output);
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_2_CONVERSION.get()).pattern("GGG").pattern("GSG").pattern("GGG")
-				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_1_CONVERSION.get()).define('G', Tags.Items.STORAGE_BLOCKS_GOLD)
+				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_1_CONVERSION.get()).define('G', Tags.BlockItems.STORAGE_BLOCKS_GOLD.item())
 				.unlockedBy("has_stack_upgrade_starter_tier_to_tier_1_conversion", has(ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_1_CONVERSION.get()))
 				.save(output);
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_3_CONVERSION.get()).pattern("DDD").pattern("DSD").pattern("DDD")
-				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_2_CONVERSION.get()).define('D', Tags.Items.STORAGE_BLOCKS_DIAMOND)
+				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_2_CONVERSION.get()).define('D', Tags.BlockItems.STORAGE_BLOCKS_DIAMOND.item())
 				.unlockedBy("has_stack_upgrade_starter_tier_to_tier_2_conversion", has(ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_2_CONVERSION.get()))
 				.save(output);
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_4_CONVERSION.get()).pattern("NNN").pattern("NSN").pattern("NNN")
-				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_3_CONVERSION.get()).define('N', Tags.Items.STORAGE_BLOCKS_NETHERITE)
+				.define('S', ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_3_CONVERSION.get()).define('N', Tags.BlockItems.STORAGE_BLOCKS_NETHERITE.item())
 				.unlockedBy("has_stack_upgrade_starter_tier_to_tier_3_conversion", has(ModItems.STACK_UPGRADE_STARTER_TIER_TO_TIER_3_CONVERSION.get()))
 				.save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_1_TO_TIER_2_CONVERSION.get()).pattern("GGG").pattern("GLG").pattern("GGG")
-				.define('L', Items.LEATHER).define('G', Tags.Items.STORAGE_BLOCKS_GOLD)
+				.define('L', Items.LEATHER).define('G', Tags.BlockItems.STORAGE_BLOCKS_GOLD.item())
 				.unlockedBy("has_stack_upgrade_tier_1", has(ModItems.STACK_UPGRADE_TIER_1.get())).save(output);
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_1_TO_TIER_3_CONVERSION.get()).pattern("DDD").pattern("DSD").pattern("DDD")
-				.define('S', ModItems.STACK_UPGRADE_TIER_1_TO_TIER_2_CONVERSION.get()).define('D', Tags.Items.STORAGE_BLOCKS_DIAMOND)
+				.define('S', ModItems.STACK_UPGRADE_TIER_1_TO_TIER_2_CONVERSION.get()).define('D', Tags.BlockItems.STORAGE_BLOCKS_DIAMOND.item())
 				.unlockedBy("has_stack_upgrade_tier_1_to_tier_2_conversion", has(ModItems.STACK_UPGRADE_TIER_1_TO_TIER_2_CONVERSION.get())).save(output);
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_1_TO_TIER_4_CONVERSION.get()).pattern("NNN").pattern("NSN").pattern("NNN")
-				.define('S', ModItems.STACK_UPGRADE_TIER_1_TO_TIER_3_CONVERSION.get()).define('N', Tags.Items.STORAGE_BLOCKS_NETHERITE)
+				.define('S', ModItems.STACK_UPGRADE_TIER_1_TO_TIER_3_CONVERSION.get()).define('N', Tags.BlockItems.STORAGE_BLOCKS_NETHERITE.item())
 				.unlockedBy("has_stack_upgrade_tier_1_to_tier_3_conversion", has(ModItems.STACK_UPGRADE_TIER_1_TO_TIER_3_CONVERSION.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_2_TO_TIER_3_CONVERSION.get()).pattern("DDD").pattern("DLD").pattern("DDD")
-				.define('L', Items.LEATHER).define('D', Tags.Items.STORAGE_BLOCKS_DIAMOND)
+				.define('L', Items.LEATHER).define('D', Tags.BlockItems.STORAGE_BLOCKS_DIAMOND.item())
 				.unlockedBy("has_stack_upgrade_tier_2", has(ModItems.STACK_UPGRADE_TIER_2.get())).save(output);
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_2_TO_TIER_4_CONVERSION.get()).pattern("NNN").pattern("NSN").pattern("NNN")
-				.define('S', ModItems.STACK_UPGRADE_TIER_2_TO_TIER_3_CONVERSION.get()).define('N', Tags.Items.STORAGE_BLOCKS_NETHERITE)
+				.define('S', ModItems.STACK_UPGRADE_TIER_2_TO_TIER_3_CONVERSION.get()).define('N', Tags.BlockItems.STORAGE_BLOCKS_NETHERITE.item())
 				.unlockedBy("has_stack_upgrade_tier_2_to_tier_3_conversion", has(ModItems.STACK_UPGRADE_TIER_2_TO_TIER_3_CONVERSION.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_TIER_3_TO_TIER_4_CONVERSION.get()).pattern("NNN").pattern("NLN").pattern("NNN")
-				.define('L', Items.LEATHER).define('N', Tags.Items.STORAGE_BLOCKS_NETHERITE)
+				.define('L', Items.LEATHER).define('N', Tags.BlockItems.STORAGE_BLOCKS_NETHERITE.item())
 				.unlockedBy("has_stack_upgrade_tier_3", has(ModItems.STACK_UPGRADE_TIER_3.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.STACK_UPGRADE_OMEGA_TIER.get()).pattern("SSS").pattern("SSS").pattern("SSS")
@@ -289,19 +290,19 @@ public class BackpackRecipeProvider extends RecipeProvider {
 				.define('V', ModItems.TOOL_SWAPPER_UPGRADE.get()).unlockedBy("has_tool_swapper_upgrade", has(ModItems.TOOL_SWAPPER_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.TANK_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern("GGG").pattern("GBG").pattern("GGG")
-				.define('G', Tags.Items.GLASS_BLOCKS).define('B', ModItems.UPGRADE_BASE.get()).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get()))
-				.save(output);
+				.define('G', Tags.BlockItems.GLASS_BLOCKS.item()).define('B', ModItems.UPGRADE_BASE.get())
+				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.ADVANCED_FEEDING_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern(" D ").pattern("GVG").pattern("RRR")
 				.define('D', Tags.Items.GEMS_DIAMOND).define('G', Tags.Items.INGOTS_GOLD).define('R', Tags.Items.DUSTS_REDSTONE)
 				.define('V', ModItems.FEEDING_UPGRADE.get()).unlockedBy("has_feeding_upgrade", has(ModItems.FEEDING_UPGRADE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.BATTERY_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern("GRG").pattern("RBR").pattern("GRG")
-				.define('R', Tags.Items.STORAGE_BLOCKS_REDSTONE).define('G', Tags.Items.INGOTS_GOLD).define('B', ModItems.UPGRADE_BASE.get())
+				.define('R', Tags.BlockItems.STORAGE_BLOCKS_REDSTONE.item()).define('G', Tags.Items.INGOTS_GOLD).define('B', ModItems.UPGRADE_BASE.get())
 				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.PUMP_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern("GUG").pattern("PBS").pattern("GUG")
-				.define('U', Items.BUCKET).define('G', Tags.Items.GLASS_BLOCKS).define('P', Items.PISTON).define('S', Items.STICKY_PISTON)
+				.define('U', Items.BUCKET).define('G', Tags.BlockItems.GLASS_BLOCKS.item()).define('P', Items.PISTON).define('S', Items.STICKY_PISTON)
 				.define('B', ModItems.UPGRADE_BASE.get()).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.ADVANCED_PUMP_UPGRADE.get(), UpgradeNextTierRecipe::new).pattern("DID").pattern("GPG").pattern("RRR")
@@ -350,10 +351,10 @@ public class BackpackRecipeProvider extends RecipeProvider {
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.ANVIL_UPGRADE.get()).pattern("ADA").pattern("IBI").pattern(" C ").define('A', Items.ANVIL)
 				.define('D', Tags.Items.GEMS_DIAMOND).define('I', Tags.Items.INGOTS_IRON).define('B', ModItems.UPGRADE_BASE.get())
-				.define('C', Tags.Items.CHESTS_WOODEN).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
+				.define('C', Tags.BlockItems.CHESTS_WOODEN.item()).unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.SMITHING_UPGRADE.get()).pattern(" S ").pattern("IBI").pattern(" C ").define('S', Items.SMITHING_TABLE)
-				.define('I', Tags.Items.INGOTS_IRON).define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.Items.CHESTS_WOODEN)
+				.define('I', Tags.Items.INGOTS_IRON).define('B', ModItems.UPGRADE_BASE.get()).define('C', Tags.BlockItems.CHESTS_WOODEN.item())
 				.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(output);
 
 		ShapeBasedRecipeBuilder.shaped(items, ModItems.ALCHEMY_UPGRADE.get()).pattern("TGF").pattern("IBI").pattern("RPR").define('T', Items.GHAST_TEAR)
@@ -399,8 +400,8 @@ public class BackpackRecipeProvider extends RecipeProvider {
 			Identifier bagId = Identifier.fromNamespaceAndPath(CompatModIds.COMFORTS, "sleeping_bag_" + color.getName());
 			Item bag = BuiltInRegistries.ITEM.getOptional(bagId)
 					.orElseThrow(() -> new IllegalStateException("Missing Comforts sleeping bag for recipe generation: " + bagId));
-			ItemStackTemplate upgrade = new ItemStackTemplate(ModItems.SLEEPING_UPGRADE.get(),
-					DataComponentPatch.builder().set(ModDataComponents.SLEEPING_BAG_COLOR.get(), color.getTextureDiffuseColor() & 0xFFFFFF).build());
+			ItemStackTemplate upgrade = new ItemStackTemplate(ModItems.SLEEPING_UPGRADE.get(), DataComponentPatch.builder()
+					.set(ModDataComponents.SLEEPING_BAG_COLOR.get(), CommonColors.TEXTURE_TINT_COLORS.pick(color) & 0xFFFFFF).build());
 			ShapelessRecipeBuilder.shapeless(items, RecipeCategory.MISC, upgrade).requires(ModItems.UPGRADE_BASE.get()).requires(bag)
 					.group(SophisticatedBackpacks.getIdentifier("sleeping_upgrade_from_comforts").toString())
 					.unlockedBy(HAS_UPGRADE_BASE, has(ModItems.UPGRADE_BASE.get())).save(conditionalOutput,

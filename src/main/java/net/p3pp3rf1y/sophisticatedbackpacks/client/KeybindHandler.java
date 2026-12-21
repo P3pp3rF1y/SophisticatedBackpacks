@@ -155,7 +155,7 @@ public class KeybindHandler {
 
 		Screen screen = Minecraft.getInstance().gui.screen();
 		if (screen instanceof AbstractContainerScreen<?> containerScreen) {
-			Slot slot = containerScreen.getHoveredSlot();
+			Slot slot = containerScreen.getRawHoveredSlot();
 
 			if (slot != null && slot.container instanceof Inventory) {
 				Optional<String> handlerName = getPlayerInventoryHandlerName(slot.getSlotIndex());

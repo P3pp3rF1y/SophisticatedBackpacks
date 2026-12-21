@@ -5,7 +5,6 @@ import net.minecraft.core.registries.Registries;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
-import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 
 public class DataGenerators {
 	private DataGenerators() {
@@ -16,13 +15,14 @@ public class DataGenerators {
 	}
 
 	public static void gatherData(GatherDataEvent.Client evt) {
-		evt.createBlockAndItemTags((packOutput1, completableFuture) -> new BlockTagsProvider(packOutput1, completableFuture, SophisticatedBackpacks.MOD_ID) {
+		evt.addProvider((packOutput, lookupProvider) -> new BlockTagsProvider(packOutput, lookupProvider) {
 			@Override
 			protected void addTags(HolderLookup.Provider pProvider) {
 				// noop
 			}
-		}, (packOutput, lookupProvider, blockTagProvider) -> new ItemTagProvider(packOutput, lookupProvider));
-		evt.createProvider(BackpackLootModifierProvider::new);
-		evt.createProvider(BackpackModelProvider::new);
+		});
+		evt.addProvider(ItemTagProvider::new);
+		evt.addProvider(BackpackLootModifierProvider::new);
+		evt.addProvider(BackpackModelProvider::new);
 	}
 }

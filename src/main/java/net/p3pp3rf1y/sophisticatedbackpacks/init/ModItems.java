@@ -3,10 +3,12 @@ package net.p3pp3rf1y.sophisticatedbackpacks.init;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
 import net.minecraft.core.cauldron.CauldronInteraction;
 import net.minecraft.core.cauldron.CauldronInteractions;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.dispenser.BlockSource;
-import net.minecraft.core.dispenser.OptionalDispenseItemBehavior;
+import net.minecraft.core.dispenser.DispenseBehavior;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -36,6 +38,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
+import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.NeoForgeRegistries;
@@ -86,6 +89,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.toolswapper.ToolSwapperUpgr
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.toolswapper.ToolSwapperUpgradeItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.toolswapper.ToolSwapperUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SettingsContainerMenu;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerRegistry;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ContentsFilteredUpgradeContainer;
@@ -134,6 +138,7 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.xppump.XpPumpUpgradeItem;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.xppump.XpPumpUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedcore.util.ItemBase;
 
+import java.util.List;
 import java.util.function.Supplier;
 
 public class ModItems {
@@ -141,12 +146,12 @@ public class ModItems {
 	}
 
 	public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(SophisticatedBackpacks.MOD_ID);
-	public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB.identifier(),
+	public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB,
 			SophisticatedBackpacks.MOD_ID);
-	public static final DeferredRegister<MapCodec<? extends LootItemFunction>> LOOT_FUNCTION_TYPES = DeferredRegister
-			.create(Registries.LOOT_FUNCTION_TYPE.identifier(), SophisticatedBackpacks.MOD_ID);
-	public static final DeferredRegister<MapCodec<? extends LootItemCondition>> LOOT_CONDITION_TYPES = DeferredRegister
-			.create(Registries.LOOT_CONDITION_TYPE.identifier(), SophisticatedBackpacks.MOD_ID);
+	public static final DeferredRegister<MapCodec<? extends LootItemFunction>> LOOT_FUNCTION_TYPES = DeferredRegister.create(Registries.LOOT_FUNCTION_TYPE,
+			SophisticatedBackpacks.MOD_ID);
+	public static final DeferredRegister<MapCodec<? extends LootItemCondition>> LOOT_CONDITION_TYPES = DeferredRegister.create(Registries.LOOT_CONDITION_TYPE,
+			SophisticatedBackpacks.MOD_ID);
 	public static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> LOOT_MODIFIERS = DeferredRegister
 			.create(NeoForgeRegistries.GLOBAL_LOOT_MODIFIER_SERIALIZERS, SophisticatedBackpacks.MOD_ID);
 	private static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(BuiltInRegistries.MENU, SophisticatedBackpacks.MOD_ID);
@@ -322,15 +327,15 @@ public class ModItems {
 									.stream().filter(i -> i.get() instanceof ItemBase).forEach(i -> ((ItemBase) i.get()).addCreativeTabItems(output::accept)))
 							.build());
 
-	public static final Supplier<MenuType<BackpackContainer>> BACKPACK_CONTAINER_TYPE = MENU_TYPES.register("backpack",
+	public static final DeferredHolder<MenuType<?>, MenuType<BackpackContainer>> BACKPACK_CONTAINER_TYPE = MENU_TYPES.register("backpack",
 			() -> IMenuTypeExtension.create(BackpackContainer::fromBuffer));
 
-	public static final Supplier<MenuType<BackpackSettingsContainerMenu>> SETTINGS_CONTAINER_TYPE = MENU_TYPES.register("settings",
+	public static final DeferredHolder<MenuType<?>, MenuType<SettingsContainerMenu<?>>> SETTINGS_CONTAINER_TYPE = MENU_TYPES.register("settings",
 			() -> IMenuTypeExtension.create(BackpackSettingsContainerMenu::fromBuffer));
 
-	public static final Supplier<EntityType<EverlastingBackpackItemEntity>> EVERLASTING_BACKPACK_ITEM_ENTITY = ENTITY_TYPES.registerEntityType(
-			"everlasting_backpack_item", EverlastingBackpackItemEntity::new, MobCategory.MISC,
-			builder -> builder.sized(0.25F, 0.25F).clientTrackingRange(6).updateInterval(20));
+	public static final DeferredHolder<EntityType<?>, EntityType<EverlastingBackpackItemEntity>> EVERLASTING_BACKPACK_ITEM_ENTITY = ENTITY_TYPES
+			.registerEntityType("everlasting_backpack_item", EverlastingBackpackItemEntity::new, MobCategory.MISC,
+					builder -> builder.sized(0.25F, 0.25F).clientTrackingRange(6).updateInterval(20));
 
 	private static final DeferredRegister<RecipeSerializer<?>> RECIPE_SERIALIZERS = DeferredRegister.create(BuiltInRegistries.RECIPE_SERIALIZER,
 			SophisticatedBackpacks.MOD_ID);
@@ -359,6 +364,7 @@ public class ModItems {
 			SophisticatedBackpacks.MOD_ID);
 
 	public static void registerHandlers(IEventBus modBus) {
+		DISPENSE_BEHAVIOR_TYPES.register(modBus);
 		ITEMS.register(modBus);
 		ModDataComponents.register(modBus);
 		CREATIVE_MODE_TABS.register(modBus);
@@ -371,6 +377,7 @@ public class ModItems {
 		ATTACHMENT_TYPES.register(modBus);
 		modBus.addListener(ModItems::registerContainers);
 		modBus.addListener(ModItems::registerCapabilities);
+		modBus.addListener(ModItems::registerDispenseBehavior);
 		if (FMLEnvironment.getDist().isClient()) {
 			ModItemsClient.init(modBus);
 		}
@@ -496,13 +503,16 @@ public class ModItems {
 		UpgradeContainerRegistry.register(ADVANCED_ALCHEMY_UPGRADE.getId(), ADVANCED_ALCHEMY_TYPE);
 	}
 
-	public static void registerDispenseBehavior() {
-		DispenserBlock.registerBehavior(BACKPACK.get(), new BackpackDispenseBehavior());
-		DispenserBlock.registerBehavior(COPPER_BACKPACK.get(), new BackpackDispenseBehavior());
-		DispenserBlock.registerBehavior(IRON_BACKPACK.get(), new BackpackDispenseBehavior());
-		DispenserBlock.registerBehavior(GOLD_BACKPACK.get(), new BackpackDispenseBehavior());
-		DispenserBlock.registerBehavior(DIAMOND_BACKPACK.get(), new BackpackDispenseBehavior());
-		DispenserBlock.registerBehavior(NETHERITE_BACKPACK.get(), new BackpackDispenseBehavior());
+	private static final DeferredRegister<MapCodec<? extends DispenseBehavior>> DISPENSE_BEHAVIOR_TYPES = DeferredRegister
+			.create(Registries.DISPENSE_BEHAVIOR_TYPE, SophisticatedBackpacks.MOD_ID);
+	private static final DeferredHolder<MapCodec<? extends DispenseBehavior>, MapCodec<BackpackDispenseBehavior>> BACKPACK_DISPENSE_TYPE = DISPENSE_BEHAVIOR_TYPES
+			.register("backpack", () -> MapCodec.unit(BackpackDispenseBehavior.INSTANCE));
+
+	private static void registerDispenseBehavior(ModifyDefaultComponentsEvent event) {
+		event.modifyMatching(
+				(item, componentTypes) -> item == BACKPACK.get() || item == COPPER_BACKPACK.get() || item == IRON_BACKPACK.get() || item == GOLD_BACKPACK.get()
+						|| item == DIAMOND_BACKPACK.get() || item == NETHERITE_BACKPACK.get(),
+				(builder, registries, item) -> builder.set(DataComponents.DISPENSE_BEHAVIOR, Holder.direct(List.of(BackpackDispenseBehavior.INSTANCE))));
 	}
 
 	public static void registerCauldronInteractions() {
@@ -559,21 +569,29 @@ public class ModItems {
 		}
 	}
 
-	private static class BackpackDispenseBehavior extends OptionalDispenseItemBehavior {
+	private static class BackpackDispenseBehavior implements DispenseBehavior {
+		private static final BackpackDispenseBehavior INSTANCE = new BackpackDispenseBehavior();
+
 		@Override
-		protected ItemStack execute(BlockSource source, ItemStack stack) {
-			setSuccess(false);
+		public DispenseResult execute(BlockSource source, ItemStack stack) {
 			Item item = stack.getItem();
 			if (item instanceof BackpackItem backpackItem) {
 				Direction dispenserDirection = source.state().getValue(DispenserBlock.FACING);
 				BlockPos blockpos = source.pos().relative(dispenserDirection);
 				Direction against = source.level().isEmptyBlock(blockpos.below()) ? dispenserDirection.getOpposite() : Direction.UP;
 
-				setSuccess(backpackItem.tryPlace(null, dispenserDirection.getAxis() == Direction.Axis.Y ? Direction.NORTH : dispenserDirection.getOpposite(),
-						new DirectionalPlaceContext(source.level(), blockpos, dispenserDirection, stack, against)).consumesAction());
+				if (backpackItem.tryPlace(null, dispenserDirection.getAxis() == Direction.Axis.Y ? Direction.NORTH : dispenserDirection.getOpposite(),
+						new DirectionalPlaceContext(source.level(), blockpos, dispenserDirection, stack, against)).consumesAction()) {
+					return DispenseResult.success(stack);
+				}
 			}
 
-			return stack;
+			return DispenseResult.stoppingFailure();
+		}
+
+		@Override
+		public MapCodec<? extends DispenseBehavior> codec() {
+			return BACKPACK_DISPENSE_TYPE.get();
 		}
 	}
 }

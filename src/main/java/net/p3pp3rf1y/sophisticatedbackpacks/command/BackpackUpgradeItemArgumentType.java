@@ -1,50 +1,50 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.command;
 
-import net.minecraft.commands.CommandBuildContext;
-import net.minecraft.commands.arguments.item.ItemArgument;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.Registry;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.flag.FeatureFlagSet;
-import net.minecraft.world.flag.FeatureFlags;
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.arguments.item.ItemInput;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.ItemLike;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Optional;
-import java.util.stream.Stream;
+import java.util.concurrent.CompletableFuture;
 
-public class BackpackUpgradeItemArgumentType extends ItemArgument {
+public class BackpackUpgradeItemArgumentType implements SerializableArgument<ItemInput> {
+	private static final BackpackUpgradeItemArgumentType INSTANCE = new BackpackUpgradeItemArgumentType();
+	static final SerializableArgument.Type<BackpackUpgradeItemArgumentType> TYPE = SerializableArgument.singletonType(INSTANCE);
 	private static final Collection<String> EXAMPLES = Arrays.asList("stack_upgrade_tier_1", "sophisticatedbackpacks:stack_upgrade_tier_1");
 
-	static CommandBuildContext upgradeItemContext(final HolderLookup.Provider provider) {
-		return new CommandBuildContext() {
-			@Override
-			public FeatureFlagSet enabledFeatures() {
-				return FeatureFlags.REGISTRY.allFlags();
-			}
-
-			@Override
-			public Stream<ResourceKey<? extends Registry<?>>> listRegistryKeys() {
-				return provider.listRegistryKeys();
-			}
-
-			@Override
-			public <T> Optional<HolderLookup.RegistryLookup<T>> lookup(ResourceKey<? extends Registry<? extends T>> resourceKey) {
-				return provider.lookup(resourceKey)
-						.map(lookup -> lookup.filterElements(item -> new ItemStack((ItemLike) item).is(ModItems.BACKPACK_UPGRADE_TAG)));
-			}
-		};
+	private static boolean isUpgrade(Item item) {
+		return new ItemStack(item).is(ModItems.BACKPACK_UPGRADE_TAG);
 	}
 
-	public BackpackUpgradeItemArgumentType(CommandBuildContext context) {
-		super(upgradeItemContext(context));
+	@Override
+	public ItemInput parse(StringReader reader, ParseContext context) throws CommandSyntaxException {
+		return BackpackItemArgumentType.itemParser(context, BackpackUpgradeItemArgumentType::isUpgrade).parse(reader);
 	}
 
-	public static BackpackUpgradeItemArgumentType item(CommandBuildContext context) {
-		return new BackpackUpgradeItemArgumentType(context);
+	@Override
+	public CompletableFuture<Suggestions> listSuggestions(CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder)
+			throws CommandSyntaxException {
+		return BackpackItemArgumentType.suggestItems(context, builder, BackpackUpgradeItemArgumentType::isUpgrade);
+	}
+
+	@Override
+	public SerializableArgument.Type<BackpackUpgradeItemArgumentType> type() {
+		return TYPE;
+	}
+
+	public static ArgumentType<ItemInput> item() {
+		return INSTANCE.toBrigadier();
 	}
 
 	public Collection<String> getExamples() {

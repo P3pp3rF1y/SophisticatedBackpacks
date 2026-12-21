@@ -16,7 +16,7 @@ import java.util.concurrent.CompletableFuture;
 
 public class ItemTagProvider extends ItemTagsProvider {
 	public ItemTagProvider(PackOutput packOutput, CompletableFuture<HolderLookup.Provider> lookupProvider) {
-		super(packOutput, lookupProvider, SophisticatedBackpacks.MOD_ID);
+		super(packOutput, lookupProvider);
 	}
 
 	@Override

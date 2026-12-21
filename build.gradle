@@ -10,7 +10,7 @@ plugins {
 }
 
 def sharedCodeQualityScript = file('../gradle/code-quality.gradle')
-apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/code-quality.gradle'
+apply from: sharedCodeQualityScript.exists() ? sharedCodeQualityScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.4/gradle/code-quality.gradle'
 
 idea {
     module {
@@ -20,7 +20,7 @@ idea {
 }
 
 def sharedSpotlessScript = file('../gradle/spotless.gradle')
-apply from: sharedSpotlessScript.exists() ? sharedSpotlessScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/spotless.gradle'
+apply from: sharedSpotlessScript.exists() ? sharedSpotlessScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.4/gradle/spotless.gradle'
 
 if (findProject(':SophisticatedCore') != null) {
     evaluationDependsOn(':SophisticatedCore')
@@ -221,6 +221,7 @@ dependencies {
     }
 
     testImplementation 'org.junit.jupiter:junit-jupiter-api:5.13.4'
+    testImplementation 'org.junit.jupiter:junit-jupiter-params:5.13.4'
     testImplementation "top.theillusivec4.curios:curios-neoforge:${curios_version}"
     testImplementation "org.mockito:mockito-core:5.20.+"
     testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:5.13.4'

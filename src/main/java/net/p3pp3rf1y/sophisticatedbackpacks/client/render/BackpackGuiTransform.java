@@ -3,7 +3,6 @@ package net.p3pp3rf1y.sophisticatedbackpacks.client.render;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4fc;
 import org.joml.Vector3f;
@@ -29,8 +28,8 @@ final class BackpackGuiTransform {
 		}
 
 		float scale = (float) Math.min(1, Math.min((top - bottom) / rolled.getYsize(), 1 / rolled.getXsize()));
-		double halfWidth = rolled.getXsize() * scale / 2;
-		double center = Mth.clamp((plain.minX + plain.maxX) / 2, -0.5 + halfWidth, 0.5 - halfWidth);
+		double centerLimit = Math.max(0, 0.5 - rolled.getXsize() * scale / 2);
+		double center = Math.clamp((plain.minX + plain.maxX) / 2, -centerLimit, centerLimit);
 		Vector3f translation = new Vector3f(transform.translation()).mul(scale).add((float) (center - (rolled.minX + rolled.maxX) * scale / 2),
 				(float) (bottom - rolled.minY * scale), 0);
 		return new ItemTransform(transform.rotation(), translation, new Vector3f(transform.scale()).mul(scale), transform.rightRotation());

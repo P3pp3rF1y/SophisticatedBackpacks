@@ -1,12 +1,18 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.upgrades.inception;
 
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.transfer.item.ItemResource;
+import net.p3pp3rf1y.sophisticatedbackpacks.Config;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackStorage;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.inventory.StorageWrapperRepository;
+import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ClientLinkedStorageContents;
+import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointStackState;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageStackLifecycle;
 
@@ -19,15 +25,23 @@ public class SubBackpacksHandler {
 
 	private final InventoryHandler inventoryHandler;
 	private final boolean cacheSubBackpackWrappers;
+	private final boolean detached;
+	private final Map<Integer, DetachedChild> detachedChildren = new HashMap<>();
 	private final IntConsumer contentsChangedListener = this::onContentsChanged;
 	private final Set<Consumer<Collection<IStorageWrapper>>> refreshListeners = new HashSet<>();
 	private final Set<Consumer<Collection<IStorageWrapper>>> beforeRefreshListeners = new HashSet<>();
 	private final Set<Runnable> upgradeCachesInvalidatedListeners = new HashSet<>();
 	private long lastWrapperCacheChangeCounter;
+	private long contentsRevision;
 
 	public SubBackpacksHandler(InventoryHandler inventoryHandler, boolean cacheSubBackpackWrappers) {
+		this(inventoryHandler, cacheSubBackpackWrappers, false);
+	}
+
+	public SubBackpacksHandler(InventoryHandler inventoryHandler, boolean cacheSubBackpackWrappers, boolean detached) {
 		this.inventoryHandler = inventoryHandler;
 		this.cacheSubBackpackWrappers = cacheSubBackpackWrappers;
+		this.detached = detached;
 		ensureInventoryListenerRegistered();
 	}
 
@@ -62,6 +76,9 @@ public class SubBackpacksHandler {
 	}
 
 	public void saveInitializedSubBackpacks() {
+		if (detached) {
+			return;
+		}
 		List<Integer> initializedSlots = subBackpacks.entrySet().stream().filter(entry -> entry.getValue().getContentsUuid().isPresent()).map(Map.Entry::getKey)
 				.toList();
 		if (initializedSlots.isEmpty()) {
@@ -82,6 +99,25 @@ public class SubBackpacksHandler {
 	}
 
 	public void refresh() {
+		if (detached) {
+			boolean changed = false;
+			for (Map.Entry<Integer, DetachedChild> entry : detachedChildren.entrySet()) {
+				if (entry.getValue().revision == getContentsRevision(entry.getValue().resource)
+						&& entry.getValue().layoutRevision == Config.SERVER.getPreviewLayoutRevision()) {
+					continue;
+				}
+				if (!changed) {
+					notifyBeforeRefresh();
+					changed = true;
+				}
+				int slot = entry.getKey();
+				subBackpacks.put(slot, getBackpackWrapper(slot, inventoryHandler.getStackInSlot(slot)));
+			}
+			if (changed) {
+				notifyAfterRefresh();
+			}
+			return;
+		}
 		long wrapperCacheChangeCounter = StorageWrapperRepository.getWrapperCacheChangeCounter();
 		if (lastWrapperCacheChangeCounter == wrapperCacheChangeCounter) {
 			return;
@@ -102,6 +138,11 @@ public class SubBackpacksHandler {
 		notifyAfterRefresh();
 	}
 
+	public long getContentsRevision() {
+		refresh();
+		return contentsRevision;
+	}
+
 	private void onContentsChanged(int slot) {
 		boolean backpackIsInTheSlot = inventoryHandler.getResource(slot).getItem() instanceof BackpackItem;
 		boolean backpackWasInTheSlot = subBackpacks.containsKey(slot);
@@ -112,7 +153,7 @@ public class SubBackpacksHandler {
 		if (backpackWasInTheSlot != backpackIsInTheSlot) {
 			notifyAndRefreshSubbackpacks();
 		} else {
-			if (getBackpackWrapper(inventoryHandler.getStackInSlot(slot)) != subBackpacks.get(slot)) {
+			if (getBackpackWrapper(slot, inventoryHandler.getStackInSlot(slot)) != subBackpacks.get(slot)) {
 				notifyAndRefreshSubbackpacks();
 			}
 		}
@@ -125,6 +166,7 @@ public class SubBackpacksHandler {
 	}
 
 	private void notifyAfterRefresh() {
+		contentsRevision++;
 		runRefreshListeners(refreshListeners);
 	}
 
@@ -150,15 +192,40 @@ public class SubBackpacksHandler {
 		for (int slot = 0; slot < inventoryHandler.size(); slot++) {
 			ItemStack slotStack = inventoryHandler.getStackInSlot(slot);
 			if (slotStack.getItem() instanceof BackpackItem) {
-				refreshedSubBackpacks.put(slot, getBackpackWrapper(slotStack));
+				refreshedSubBackpacks.put(slot, getBackpackWrapper(slot, slotStack));
 			}
 		}
 
+		detachedChildren.keySet().retainAll(refreshedSubBackpacks.keySet());
 		return refreshedSubBackpacks;
 	}
 
-	private IStorageWrapper getBackpackWrapper(ItemStack backpack) {
+	private IStorageWrapper getBackpackWrapper(int slot, ItemStack backpack) {
+		if (detached) {
+			ItemResource resource = ItemResource.of(backpack);
+			long revision = getContentsRevision(resource);
+			DetachedChild cached = detachedChildren.get(slot);
+			long layoutRevision = Config.SERVER.getPreviewLayoutRevision();
+			if (cached != null && cached.resource.equals(resource) && cached.count == backpack.getCount() && cached.revision == revision
+					&& cached.layoutRevision == layoutRevision) {
+				return cached.wrapper;
+			}
+			IBackpackWrapper wrapper = BackpackWrapper.createPreview(backpack);
+			detachedChildren.put(slot, new DetachedChild(resource, backpack.getCount(), revision, layoutRevision, wrapper));
+			return wrapper;
+		}
 		return cacheSubBackpackWrappers ? BackpackWrapper.fromStack(backpack) : BackpackWrapper.fromStackNoCache(backpack);
+	}
+
+	private static long getContentsRevision(ItemResource resource) {
+		LinkedStorageEndpointData endpoint = resource.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		UUID uuid = resource.get(ModCoreDataComponents.STORAGE_UUID);
+		return endpoint != null
+				? ClientLinkedStorageContents.getPreviewRevision(endpoint.groupId())
+				: uuid == null ? 0 : BackpackStorage.get().getContentsRevision(uuid);
+	}
+
+	private record DetachedChild(ItemResource resource, int count, long revision, long layoutRevision, IBackpackWrapper wrapper) {
 	}
 
 	public void addBeforeRefreshListener(Consumer<Collection<IStorageWrapper>> listener) {

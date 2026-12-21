@@ -11,6 +11,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.init.ModDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ITrackedContentsItemResourceHandler;
+import net.p3pp3rf1y.sophisticatedcore.inventory.InventoryHandler;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeAccessModifier;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.IUpgradeWrapperAccessor;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
@@ -60,9 +61,14 @@ public class InceptionUpgradeWrapper extends UpgradeWrapperBase<InceptionUpgrade
 			subBackpacksHandler.ensureInventoryListenerRegistered();
 			return;
 		}
+		InventoryHandler inventoryHandler = storageWrapper.getInventoryHandler();
+		if (subBackpacksHandler != null) {
+			return;
+		}
 		boolean cacheSubBackpackWrappers = !(storageWrapper instanceof BackpackWrapper backpackWrapper)
 				|| backpackWrapper.shouldCacheContainedBackpackWrappers();
-		subBackpacksHandler = new SubBackpacksHandler(storageWrapper.getInventoryHandler(), cacheSubBackpackWrappers);
+		subBackpacksHandler = new SubBackpacksHandler(inventoryHandler, cacheSubBackpackWrappers,
+				storageWrapper instanceof BackpackWrapper backpackWrapper && backpackWrapper.isDetachedPreview());
 	}
 
 	@Override
@@ -72,6 +78,17 @@ public class InceptionUpgradeWrapper extends UpgradeWrapperBase<InceptionUpgrade
 			return new InceptionWrapperAccessor(storageWrapper, subBackpacksHandler);
 		}
 		return upgradeWrapperAccessor;
+	}
+
+	public long getPreviewRevision() {
+		if (!isEnabled() || !Config.SERVER.inceptionUpgrade.upgradesInContainedBackpacksAreFunctional.get()
+				|| !(storageWrapper instanceof BackpackWrapper backpackWrapper) || !backpackWrapper.isDetachedPreview()) {
+			return 0;
+		}
+		if (subBackpacksHandler == null) {
+			initSubBackpacksHandler();
+		}
+		return subBackpacksHandler.getContentsRevision();
 	}
 
 	@Override

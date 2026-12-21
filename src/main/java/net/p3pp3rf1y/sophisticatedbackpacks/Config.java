@@ -143,12 +143,19 @@ public class Config {
 		}
 
 		private void clearCache() {
+			previewLayoutRevision++;
 			disallowedItems.initialized = false;
 			stackUpgrade.clearNonStackableItems();
 			compactingUpgrade.clearCache();
 			maxUpgradesPerStorage.clearCache();
 			mobCatcherUpgrade.clearCache();
 			nerfsConfig.cachedEffect = null;
+		}
+
+		private volatile long previewLayoutRevision;
+
+		public long getPreviewLayoutRevision() {
+			return previewLayoutRevision;
 		}
 
 		Server(ModConfigSpec.Builder builder) {
@@ -414,6 +421,8 @@ public class Config {
 		}
 
 		public static class BackpackConfig {
+			public static final int MAX_INVENTORY_SLOTS = 144;
+			public static final int MAX_UPGRADE_SLOTS = 10;
 			public final ModConfigSpec.IntValue inventorySlotCount;
 			public final ModConfigSpec.IntValue upgradeSlotCount;
 			private final int inventorySlotCountDefault;
@@ -424,8 +433,9 @@ public class Config {
 				this.upgradeSlotCountDefault = upgradeSlotCountDefault;
 				builder.comment(backpackPrefix + " Backpack Settings").push(backpackPrefix.toLowerCase(Locale.ENGLISH) + "Backpack");
 				inventorySlotCount = builder.comment("Number of inventory slots in the backpack").defineInRange("inventorySlotCount", inventorySlotCountDefault,
-						1, 144);
-				upgradeSlotCount = builder.comment("Number of upgrade slots in the backpack").defineInRange("upgradeSlotCount", upgradeSlotCountDefault, 0, 10);
+						1, MAX_INVENTORY_SLOTS);
+				upgradeSlotCount = builder.comment("Number of upgrade slots in the backpack").defineInRange("upgradeSlotCount", upgradeSlotCountDefault, 0,
+						MAX_UPGRADE_SLOTS);
 				builder.pop();
 			}
 

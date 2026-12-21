@@ -191,10 +191,9 @@ public class BackpackContainer extends StorageContainerMenuBase<IBackpackWrapper
 			return;
 		}
 		openingSettings = true;
-		player.openMenu(
-				new SophisticatedMenuProvider((w, p, pl) -> new BackpackSettingsContainerMenu(w, pl, backpackContext),
-						Component.translatable(BackpackTranslationHelper.INSTANCE.translGui("settings.title")), false),
-				buffer -> backpackContext.toBuffer(buffer, player));
+		player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> new BackpackSettingsContainerMenu(w, pl, backpackContext),
+				Component.translatable(BackpackTranslationHelper.INSTANCE.translGui("settings.title")), false,
+				buffer -> backpackContext.toBuffer(buffer, player)));
 	}
 
 	@Override

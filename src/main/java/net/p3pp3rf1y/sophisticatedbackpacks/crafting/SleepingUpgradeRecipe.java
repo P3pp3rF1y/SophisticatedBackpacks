@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.crafting;
 
 import net.minecraft.tags.ItemTags;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingBookCategory;
@@ -55,7 +56,7 @@ public class SleepingUpgradeRecipe implements CraftingRecipe, IWrapperRecipe<Sha
 			}
 		}
 		if (matchingColor != null) {
-			SleepingUpgradeItem.setColor(result, matchingColor.getTextureDiffuseColor());
+			SleepingUpgradeItem.setColor(result, CommonColors.TEXTURE_TINT_COLORS.pick(matchingColor));
 		}
 		return result;
 	}

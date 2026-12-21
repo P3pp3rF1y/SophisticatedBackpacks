@@ -13,7 +13,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -90,7 +89,7 @@ public class MobCatcherCaptureEffectRenderer {
 		Iterator<CaptureEffect> iterator = CAPTURE_EFFECTS.iterator();
 		while (iterator.hasNext()) {
 			CaptureEffect effect = iterator.next();
-			float progress = Mth.clamp((level.getGameTime() - effect.startTime() + partialTick) / ANIMATION_DURATION_TICKS, 0F, 1F);
+			float progress = Math.clamp((level.getGameTime() - effect.startTime() + partialTick) / ANIMATION_DURATION_TICKS, 0F, 1F);
 			if (progress >= 1F) {
 				finishEffect(level, effect);
 				iterator.remove();

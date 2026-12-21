@@ -2,8 +2,8 @@ package net.p3pp3rf1y.sophisticatedbackpacks.client.render;
 
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherHealthTooltip;
 
@@ -112,6 +112,6 @@ public class ClientMobCatcherHealthTooltip implements ClientTooltipComponent {
 	}
 
 	private void renderHeart(GuiGraphicsExtractor guiGraphics, int x, int y, Identifier heartSprite) {
-		guiGraphics.blitSprite(RenderPipelines.GUI_TEXTURED, heartSprite, x, y, HEART_SIZE, HEART_SIZE);
+		guiGraphics.blitSprite(GuiPipeline.TEXTURED, heartSprite, x, y, HEART_SIZE, HEART_SIZE);
 	}
 }

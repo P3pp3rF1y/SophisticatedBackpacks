@@ -1,10 +1,10 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.command;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.ClickEvent;
@@ -18,7 +18,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.transfer.ResourceHandlerUtil;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackTemplate;
@@ -38,15 +37,15 @@ public class TemplateCommand {
 	}
 
 	@SuppressWarnings("java:S1452")
-	static ArgumentBuilder<CommandSourceStack, ?> register(RegisterCommandsEvent event) {
-		return Commands.literal("template").then(DynamicCommand.register(event.getBuildContext()))
+	static ArgumentBuilder<CommandSourceStack, ?> register() {
+		return Commands.literal("template").then(DynamicCommand.register())
 				.then(Commands.literal("list").executes(context -> templateDetailComponent(context.getSource())))
 				.then(Commands.literal("create")
 						.then(Commands.argument("templateName", BackpackTemplateArgumentType.templateName())
 								.executes(context -> createTemplate(context.getSource(), BackpackTemplateArgumentType.getId(context, "templateName"), false))
-								.then(Commands.argument("override", BoolArgumentType.bool())
+								.then(Commands.argument("override", BooleanArgument.bool())
 										.executes(context -> createTemplate(context.getSource(), BackpackTemplateArgumentType.getId(context, "templateName"),
-												BoolArgumentType.getBool(context, "override"))))))
+												BooleanArgument.getBool(context, "override"))))))
 				.then(Commands.literal("delete")
 						.then(Commands.argument("templateName", BackpackTemplateArgumentType.templateName(false))
 								.executes(context -> deleteTemplate(context.getSource(), BackpackTemplateArgumentType.getId(context, "templateName")))))
@@ -60,7 +59,7 @@ public class TemplateCommand {
 				.then(Commands.literal("export")
 						.then(Commands.argument("templateName", BackpackTemplateArgumentType.templateName())
 								.executes(context -> exportTemplate(context.getSource(), BackpackTemplateArgumentType.getId(context, "templateName"), false))
-								.then(Commands.argument("delete", BoolArgumentType.bool()).executes(
+								.then(Commands.argument("delete", BooleanArgument.bool()).executes(
 										context -> exportTemplate(context.getSource(), BackpackTemplateArgumentType.getId(context, "templateName"), true)))));
 	}
 

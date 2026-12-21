@@ -3,12 +3,14 @@ package net.p3pp3rf1y.sophisticatedbackpacks.client.init;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.client.color.item.ItemTintSource;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.sleeping.SleepingBagService;
@@ -18,11 +20,14 @@ import net.p3pp3rf1y.sophisticatedcore.renderdata.RenderData;
 import org.jspecify.annotations.Nullable;
 
 public class BackpackTintSources {
-	public static void register(RegisterColorHandlersEvent.ItemTintSources event) {
-		event.register(SophisticatedBackpacks.getIdentifier("main"), Main.MAP_CODEC);
-		event.register(SophisticatedBackpacks.getIdentifier("accent"), Accent.MAP_CODEC);
-		event.register(SophisticatedBackpacks.getIdentifier("rolled_sleeping_bag"), RolledSleepingBag.MAP_CODEC);
-		event.register(SophisticatedBackpacks.getIdentifier("sleeping_bag"), SleepingBag.MAP_CODEC);
+	public static void register(IEventBus modBus) {
+		DeferredRegister<MapCodec<? extends ItemTintSource>> tints = DeferredRegister.create(ClientRegistries.ITEM_TINT_SOURCE_TYPE,
+				SophisticatedBackpacks.MOD_ID);
+		tints.register("main", () -> Main.MAP_CODEC);
+		tints.register("accent", () -> Accent.MAP_CODEC);
+		tints.register("rolled_sleeping_bag", () -> RolledSleepingBag.MAP_CODEC);
+		tints.register("sleeping_bag", () -> SleepingBag.MAP_CODEC);
+		tints.register(modBus);
 	}
 
 	public record RolledSleepingBag() implements ItemTintSource {

@@ -42,13 +42,12 @@ import org.mockito.InOrder;
 import org.mockito.MockedStatic;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.CuriosSlotTypes;
-import top.theillusivec4.curios.api.type.ISlotType;
 import top.theillusivec4.curios.api.type.capability.ICuriosItemHandler;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
 import java.lang.reflect.Constructor;
-import java.util.Map;
+import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -283,6 +282,7 @@ class BackpackBlockEntityTest {
 		Level level = mock(Level.class);
 		when(level.getBlockEntity(BlockPos.ZERO)).thenReturn(restored);
 		when(level.getBlockState(BlockPos.ZERO)).thenReturn(state);
+		when(level.registryAccess()).thenReturn(REGISTRY_ACCESS);
 		when(level.removeBlock(BlockPos.ZERO, false)).thenReturn(removalSucceeds);
 		Player player = mock(Player.class);
 		EntityEquipment equipment = new EntityEquipment();
@@ -335,13 +335,12 @@ class BackpackBlockEntityTest {
 			when(back.getStacks()).thenReturn(handler);
 			ICuriosItemHandler inventory = mock(ICuriosItemHandler.class);
 			when(inventory.getStacksHandler("back")).thenReturn(Optional.of(back));
-			ISlotType backSlotType = mock(ISlotType.class);
 			providers = mockStatic(PlayerInventoryProvider.class);
 			curiosApi = mockStatic(CuriosApi.class);
 			slotTypes = mockStatic(CuriosSlotTypes.class);
 			providers.when(PlayerInventoryProvider::get).thenReturn(provider);
 			curiosApi.when(() -> CuriosApi.getCuriosInventory(fixture.player())).thenReturn(Optional.of(inventory));
-			slotTypes.when(() -> CuriosSlotTypes.getItemSlotTypes(any(ItemStack.class), anyBoolean())).thenReturn(Map.of("back", backSlotType));
+			slotTypes.when(() -> CuriosSlotTypes.getItemSlotTypes(any(ItemStack.class), anyBoolean())).thenReturn(Collections.singletonMap("back", null));
 			new CuriosCompat().setup();
 		}
 

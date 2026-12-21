@@ -4,8 +4,10 @@ import net.minecraft.world.item.crafting.BlastingRecipe;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.item.crafting.SmokingRecipe;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.Config;
+import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackButtonDefinitions;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackScreen;
 import net.p3pp3rf1y.sophisticatedbackpacks.client.gui.BackpackSettingsScreen;
@@ -57,14 +59,16 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.xppump.XpPumpUpgradeContainer;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.xppump.XpPumpUpgradeTab;
 
 public class ModItemsClient {
+	private static final DependentDeferredRegister.MenuScreen MENU_SCREENS = DependentDeferredRegister.createMenuScreens(SophisticatedBackpacks.MOD_ID);
+
 	public static void init(IEventBus modBus) {
-		modBus.addListener(ModItemsClient::onMenuScreenRegister);
+		MENU_SCREENS.registerScreen(ModItems.BACKPACK_CONTAINER_TYPE, BackpackScreen::constructScreen);
+		MENU_SCREENS.registerScreen(ModItems.SETTINGS_CONTAINER_TYPE, BackpackSettingsScreen::constructScreen);
+		MENU_SCREENS.register(modBus);
+		modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(ModItemsClient::registerUpgradeTabs));
 	}
 
-	private static void onMenuScreenRegister(RegisterMenuScreensEvent event) {
-		event.register(ModItems.BACKPACK_CONTAINER_TYPE.get(), BackpackScreen::constructScreen);
-		event.register(ModItems.SETTINGS_CONTAINER_TYPE.get(), BackpackSettingsScreen::constructScreen);
-
+	private static void registerUpgradeTabs() {
 		UpgradeGuiManager.registerTab(ModItems.PICKUP_BASIC_TYPE,
 				(ContentsFilteredUpgradeContainer<PickupUpgradeWrapper> uc, Position p, StorageScreenBase<?> s) -> new PickupUpgradeTab.Basic(uc, p, s,
 						Config.SERVER.pickupUpgrade.slotsInRow.get(), BackpackButtonDefinitions.BACKPACK_CONTENTS_FILTER_TYPE));

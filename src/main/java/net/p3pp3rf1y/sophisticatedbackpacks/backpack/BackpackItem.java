@@ -11,9 +11,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -31,13 +31,14 @@ import net.minecraft.world.item.equipment.ArmorMaterials;
 import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.fml.util.thread.SidedThreadGroups;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
@@ -59,6 +60,7 @@ import net.p3pp3rf1y.sophisticatedbackpacks.util.InventoryInteractionHelper;
 import net.p3pp3rf1y.sophisticatedbackpacks.util.PlayerInventoryProvider;
 import net.p3pp3rf1y.sophisticatedcore.api.IStashStorageItem;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.TranslationHelper;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.SophisticatedMenuProvider;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointRole;
@@ -136,13 +138,14 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 	public void addCreativeTabItems(Consumer<ItemStack> itemConsumer) {
 		super.addCreativeTabItems(itemConsumer);
 
-		if (this != ModItems.BACKPACK.get() || !net.p3pp3rf1y.sophisticatedcore.Config.COMMON.enabledItems.isItemEnabled(this)) {
+		if (this != ModItems.BACKPACK.get() || !net.p3pp3rf1y.sophisticatedcore.Config.COMMON.disabledItems.isItemEnabled(this)) {
 			return;
 		}
 
 		for (DyeColor color : DyeColor.values()) {
 			ItemStack stack = new ItemStack(this);
-			setColors(stack, color.getTextureDiffuseColor(), color.getTextureDiffuseColor());
+			int tint = CommonColors.TEXTURE_TINT_COLORS.pick(color);
+			setColors(stack, tint, tint);
 			itemConsumer.accept(stack);
 		}
 
@@ -288,8 +291,9 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 				stopBackpackSounds(placedBackpack, level, pos);
 			}
 
-			SoundType soundtype = placementState.getSoundType(level, pos, player);
-			level.playSound(player, pos, soundtype.getPlaceSound(), SoundSource.BLOCKS, (soundtype.getVolume() + 1.0F) / 2.0F, soundtype.getPitch() * 0.8F);
+			BlockSoundSet sounds = placementState.getSounds(level, pos, player);
+			sounds.placeSound().ifPresent(
+					sound -> level.playSound(player, pos, sound.value(), SoundSource.BLOCKS, (sounds.volume() + 1.0F) / 2.0F, sounds.pitch() * 0.8F));
 			if (player == null || !player.isCreative()) {
 				blockItemUseContext.getItemInHand().shrink(1);
 			}
@@ -335,8 +339,8 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 			String handlerName = hand == InteractionHand.MAIN_HAND ? PlayerInventoryProvider.MAIN_INVENTORY : PlayerInventoryProvider.OFFHAND_INVENTORY;
 			int slot = hand == InteractionHand.MAIN_HAND ? player.getInventory().getSelectedSlot() : 0;
 			BackpackContext.Item context = new BackpackContext.Item(handlerName, slot);
-			player.openMenu(new SimpleMenuProvider((w, p, pl) -> new BackpackContainer(w, pl, context), context.getDisplayName(player)),
-					buffer -> context.toBuffer(buffer, player));
+			player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> new BackpackContainer(w, pl, context), context.getDisplayName(player),
+					buffer -> context.toBuffer(buffer, player)));
 		}
 		return InteractionResult.SUCCESS.heldItemTransformedTo(stack);
 	}
@@ -397,12 +401,6 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 				&& backpackContainer.getVisibleStorageItem().map(visibleStorageItem -> visibleStorageItem == item).orElse(false));
 	}
 
-	@Nullable
-	@Override
-	public EquipmentSlot getEquipmentSlot(ItemStack stack) {
-		return EquipmentSlot.CHEST;
-	}
-
 	@Override
 	public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
 		return slotChanged;
@@ -424,8 +422,18 @@ public class BackpackItem extends ItemBase implements IStashStorageItem {
 
 	@Override
 	public StashResult getItemStashable(HolderLookup.Provider registries, ItemStack storageStack, ItemStack stack) {
-		IBackpackWrapper wrapper = BackpackWrapper.fromStack(storageStack);
+		IBackpackWrapper wrapper = FMLEnvironment.getDist().isClient() && Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER
+				? BackpackItemClient.getPreview(storageStack)
+				: storageStack.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)
+						? BackpackWrapper.fromStack(storageStack)
+						: BackpackWrapper.createPreview(storageStack);
+		if (wrapper == IBackpackWrapper.Noop.INSTANCE) {
+			return StashResult.NO_SPACE;
+		}
 		if (wrapper.getContentsUuid().isEmpty()) {
+			if (storageStack.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)) {
+				return StashResult.NO_SPACE;
+			}
 			return StashResult.SPACE; // Assuming that backpack that has no contentsUuid is empty and will have inventory once contentsUuid is created and thus
 										// any item can be stashed into it
 		}

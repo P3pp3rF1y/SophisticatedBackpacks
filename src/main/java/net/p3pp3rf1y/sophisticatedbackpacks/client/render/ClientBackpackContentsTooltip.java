@@ -1,30 +1,43 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.client.render;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItemClient;
-import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackLinkedStorageResolver;
-import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.inception.InceptionUpgradeItem;
+import net.p3pp3rf1y.sophisticatedbackpacks.upgrades.inception.InceptionUpgradeWrapper;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
 import net.p3pp3rf1y.sophisticatedcore.client.render.ClientStorageContentsTooltipBase;
 import net.p3pp3rf1y.sophisticatedcore.init.ModCoreDataComponents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ClientLinkedStorageContents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
+import org.jspecify.annotations.Nullable;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public class ClientBackpackContentsTooltip extends ClientStorageContentsTooltipBase {
+	@Nullable
+	private static IStorageWrapper activePreview;
+	private static long activeNestedRevision;
+	@Nullable
+	private IBackpackWrapper preview;
+	@Nullable
+	private IBackpackWrapper pendingPreview;
+	private long pendingNestedRevision;
 	private static final int ROLE_HEADER_HEIGHT = 18;
 	private final ItemStack backpack;
 
-	@SuppressWarnings("unused")
-	// parameter needs to be there so that addListener logic would know which event this method listens to
 	public static void onWorldLoad(LevelEvent.Load event) {
+		if (!event.getLevel().isClientSide()) {
+			return;
+		}
+		BackpackItemClient.clearPreviews();
+		activePreview = null;
+		activeNestedRevision = 0;
 		refreshContents();
 		lastRequestTime = 0;
 	}
@@ -52,27 +65,63 @@ public class ClientBackpackContentsTooltip extends ClientStorageContentsTooltipB
 		backpack = tooltip.getBackpack();
 	}
 
-	private IBackpackWrapper getBackpackWrapper() {
-		if (BackpackItem.getLinkedStorageEndpointRole(backpack).isPresent()) {
-			LinkedStorageEndpointData endpoint = backpack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
-			Minecraft minecraft = Minecraft.getInstance();
-			if (minecraft.level != null && ClientLinkedStorageContents.shouldRequestSnapshot(endpoint.groupId(), minecraft.level.getGameTime())) {
-				BackpackItemClient.sendContentsRequest(backpack, endpoint.groupId());
-			}
-			return minecraft.level == null
-					? IBackpackWrapper.Noop.INSTANCE
-					: BackpackLinkedStorageResolver.resolve(minecraft.level, backpack).orElse(IBackpackWrapper.Noop.INSTANCE);
-		}
-		return BackpackWrapper.fromStack(backpack);
+	@Override
+	protected Optional<UUID> getContentsRequestUuid(IStorageWrapper wrapper) {
+		LinkedStorageEndpointData endpoint = backpack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		return endpoint == null ? Optional.ofNullable(backpack.get(ModCoreDataComponents.STORAGE_UUID)) : Optional.of(endpoint.groupId());
 	}
 
 	@Override
 	protected IStorageWrapper getTooltipStorageWrapper() {
-		return getBackpackWrapper();
+		long nestedRevision = pendingPreview == null ? -1 : pendingNestedRevision;
+		preview = pendingPreview == null ? BackpackItemClient.getPreview(backpack) : pendingPreview;
+		pendingPreview = null;
+		if (nestedRevision == -1) {
+			nestedRevision = getNestedPreviewRevision(preview);
+		}
+		if (preview != activePreview || nestedRevision != activeNestedRevision) {
+			activePreview = preview;
+			activeNestedRevision = nestedRevision;
+			refreshContents();
+		}
+		return preview;
+	}
+
+	@Override
+	protected boolean isTooltipStorageWrapperStale() {
+		pendingPreview = BackpackItemClient.getPreview(backpack);
+		pendingNestedRevision = getNestedPreviewRevision(pendingPreview);
+		return preview != activePreview || preview != pendingPreview || pendingNestedRevision != activeNestedRevision;
+	}
+
+	private static long getNestedPreviewRevision(IBackpackWrapper wrapper) {
+		long revision = 0;
+		for (InceptionUpgradeWrapper inception : wrapper.getUpgradeHandler().getTypeWrappers(InceptionUpgradeItem.TYPE)) {
+			revision += inception.getPreviewRevision();
+		}
+		return revision;
+	}
+
+	@Override
+	protected void refreshTooltipStorageWrapper(IStorageWrapper wrapper) {
+		// Keep initialized snapshot handlers when only the tooltip layout changes.
 	}
 
 	private int getRoleHeaderHeight() {
 		return BackpackItem.getLinkedStorageEndpointRole(backpack).isPresent() ? ROLE_HEADER_HEIGHT : 0;
+	}
+
+	@Override
+	protected boolean shouldRequestContents(UUID requestUuid, long gameTime) {
+		LinkedStorageEndpointData endpoint = backpack.get(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
+		return endpoint == null
+				? super.shouldRequestContents(requestUuid, gameTime)
+				: ClientLinkedStorageContents.shouldRequestSnapshot(endpoint.groupId(), gameTime);
+	}
+
+	@Override
+	protected boolean usesGroupRequestTiming() {
+		return backpack.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT);
 	}
 
 	@Override

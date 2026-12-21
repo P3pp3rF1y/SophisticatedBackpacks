@@ -1,14 +1,15 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.init;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlock;
@@ -34,13 +35,13 @@ public class ModBlocks {
 	public static final Supplier<BackpackBlock> DIAMOND_BACKPACK = BLOCKS.registerBlock("diamond_backpack", BackpackBlock::new);
 	public static final Supplier<BackpackBlock> NETHERITE_BACKPACK = BLOCKS.registerBlock("netherite_backpack",
 			properties -> new BackpackBlock(1200, properties));
-	public static final Supplier<SleepingBagBlock> SLEEPING_BAG = BLOCKS.registerBlock("sleeping_bag",
-			properties -> new SleepingBagBlock(properties.strength(0.2F).sound(SoundType.WOOL).noOcclusion().noLootTable().pushReaction(PushReaction.POPPED)));
+	public static final Supplier<SleepingBagBlock> SLEEPING_BAG = BLOCKS.registerBlock("sleeping_bag", properties -> new SleepingBagBlock(
+			properties.strength(0.2F).sound(BlockSoundSets.WOOL).noOcclusion().noLootTable().pushReaction(PushReaction.POPPED)));
 	public static final Supplier<BlockEntityType<SleepingBagBlockEntity>> SLEEPING_BAG_BLOCK_ENTITY = BLOCK_ENTITY_TYPES.register("sleeping_bag",
 			() -> new BlockEntityType<>(SleepingBagBlockEntity::new, SLEEPING_BAG.get()));
 
 	@SuppressWarnings("ConstantConditions") // no datafixer type needed
-	public static final Supplier<BlockEntityType<BackpackBlockEntity>> BACKPACK_TILE_TYPE = BLOCK_ENTITY_TYPES.register("backpack",
+	public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BackpackBlockEntity>> BACKPACK_TILE_TYPE = BLOCK_ENTITY_TYPES.register("backpack",
 			() -> new BlockEntityType<>(BackpackBlockEntity::new, BACKPACK.get(), COPPER_BACKPACK.get(), IRON_BACKPACK.get(), GOLD_BACKPACK.get(),
 					DIAMOND_BACKPACK.get(), NETHERITE_BACKPACK.get()));
 

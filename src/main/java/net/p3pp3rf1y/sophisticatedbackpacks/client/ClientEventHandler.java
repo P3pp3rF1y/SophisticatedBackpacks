@@ -1,7 +1,9 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.client;
 
 import com.mojang.math.Axis;
+import com.mojang.serialization.MapCodec;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
@@ -9,6 +11,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.ItemEntityRenderer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.item.ItemModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -26,10 +29,15 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.client.model.UnbakedModelLoader;
+import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
+import net.neoforged.neoforge.client.registries.NeoForgeClientRegistries;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackShapes;
@@ -62,18 +70,33 @@ public class ClientEventHandler {
 	}
 
 	private static final String BACKPACK_REG_NAME = "backpack";
+	private static final DeferredRegister<MapCodec<? extends ItemModel.Unbaked>> ITEM_MODELS = DeferredRegister.create(ClientRegistries.ITEM_MODEL_TYPE,
+			SophisticatedBackpacks.MOD_ID);
+	private static final DeferredRegister<MapCodec<? extends CustomUnbakedBlockStateModel>> BLOCK_STATE_MODELS = DeferredRegister
+			.create(NeoForgeClientRegistries.Keys.BLOCK_STATE_MODEL_TYPE, SophisticatedBackpacks.MOD_ID);
+	private static final DeferredRegister<UnbakedModelLoader<?>> MODEL_LOADERS = DeferredRegister.create(NeoForgeClientRegistries.Keys.UNBAKED_MODEL_LOADER,
+			SophisticatedBackpacks.MOD_ID);
 	public static final ModelLayerLocation BACKPACK_LAYER = new ModelLayerLocation(
 			Identifier.fromNamespaceAndPath(SophisticatedBackpacks.MOD_ID, BACKPACK_REG_NAME), "main");
 
 	public static void registerHandlers(IEventBus modBus) {
-		modBus.addListener(ClientEventHandler::onModelRegistry);
-		modBus.addListener(ClientEventHandler::registerEntityRenderers);
+		MODEL_LOADERS.register(BACKPACK_REG_NAME, () -> BackpackBlockModel.Loader.INSTANCE);
+		MODEL_LOADERS.register(modBus);
+		BLOCK_STATE_MODELS.register(BackpackBlockModel.UnbakedBlockStateModel.ID.getPath(), () -> BackpackBlockModel.UnbakedBlockStateModel.CODEC);
+		BLOCK_STATE_MODELS.register(modBus);
+		ITEM_MODELS.register(BACKPACK_REG_NAME, () -> BackpackItemModel.Unbaked.MAP_CODEC);
+		ITEM_MODELS.register(modBus);
+		DependentDeferredRegister.EntityRenderers entityRenderers = DependentDeferredRegister.createEntityRenderers(SophisticatedBackpacks.MOD_ID);
+		entityRenderers.registerRenderer(EVERLASTING_BACKPACK_ITEM_ENTITY, ItemEntityRenderer::new);
+		entityRenderers.register(modBus);
+		DependentDeferredRegister.BlockEntityRenderers blockEntityRenderers = DependentDeferredRegister
+				.createBlockEntityRenderers(SophisticatedBackpacks.MOD_ID);
+		blockEntityRenderers.registerRenderer(ModBlocks.BACKPACK_TILE_TYPE, BackpackBlockEntityRenderer::new);
+		blockEntityRenderers.register(modBus);
 		modBus.addListener(ClientEventHandler::registerReloadListener);
-		modBus.addListener(BackpackTintSources::register);
+		BackpackTintSources.register(modBus);
 		modBus.addListener(ModBlockColors::registerBlockColorHandlers);
 		modBus.addListener(ClientEventHandler::registerBackpackEntityRenderStateModifier);
-		modBus.addListener(ClientEventHandler::registerBackpackItemModels);
-		modBus.addListener(ClientEventHandler::registerBlockStateModels);
 		BackpackShapes.setShapeProvider(ClientBackpackShapeProvider.INSTANCE);
 		IEventBus eventBus = NeoForge.EVENT_BUS;
 		eventBus.addListener(ClientBackpackContentsTooltip::onWorldLoad);
@@ -84,14 +107,6 @@ public class ClientEventHandler {
 		eventBus.addListener(BackpackStorage::onClientWorldLoad);
 		eventBus.addListener(ClientEventHandler::onEntityTick);
 		eventBus.addListener(BackpackTemplateStorage::onClientWorldLoad);
-	}
-
-	private static void registerBlockStateModels(RegisterBlockStateModels event) {
-		event.registerModel(BackpackBlockModel.UnbakedBlockStateModel.ID, BackpackBlockModel.UnbakedBlockStateModel.CODEC);
-	}
-
-	private static void registerBackpackItemModels(RegisterItemModelsEvent event) {
-		event.register(SophisticatedBackpacks.getIdentifier("backpack"), BackpackItemModel.Unbaked.MAP_CODEC);
 	}
 
 	private static void onEntityTick(EntityTickEvent.Post event) {
@@ -176,10 +191,6 @@ public class ClientEventHandler {
 				event.getLevelRenderState().cameraRenderState);
 	}
 
-	private static void onModelRegistry(ModelEvent.RegisterLoaders event) {
-		event.register(Identifier.fromNamespaceAndPath(SophisticatedBackpacks.MOD_ID, BACKPACK_REG_NAME), BackpackBlockModel.Loader.INSTANCE);
-	}
-
 	public static void registerReloadListener(AddClientReloadListenersEvent event) {
 		event.addListener(SophisticatedBackpacks.getIdentifier("backpack_layer_registration"), (ResourceManagerReloadListener) resourceManager -> {
 			registerBackpackLayer(resourceManager);
@@ -187,11 +198,6 @@ public class ClientEventHandler {
 			ClientBackpackShapeProvider.INSTANCE.rebuildShapes();
 			BackpackShapes.setShapeProvider(ClientBackpackShapeProvider.INSTANCE);
 		});
-	}
-
-	private static void registerEntityRenderers(EntityRenderersEvent.RegisterRenderers event) {
-		event.registerEntityRenderer(EVERLASTING_BACKPACK_ITEM_ENTITY.get(), ItemEntityRenderer::new);
-		event.registerBlockEntityRenderer(ModBlocks.BACKPACK_TILE_TYPE.get(), BackpackBlockEntityRenderer::new);
 	}
 
 	@SuppressWarnings("java:S3740") // explanation below

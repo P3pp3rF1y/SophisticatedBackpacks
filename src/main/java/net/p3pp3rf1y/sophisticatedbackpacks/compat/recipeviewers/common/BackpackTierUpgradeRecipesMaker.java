@@ -2,6 +2,7 @@ package net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -131,7 +132,8 @@ public class BackpackTierUpgradeRecipesMaker {
 		backpackItems.add(new ItemStack(item));
 		for (DyeColor color : DyeColor.values()) {
 			ItemStack stack = new ItemStack(item);
-			BackpackItem.setColors(stack, color.getTextureDiffuseColor(), color.getTextureDiffuseColor());
+			int tint = CommonColors.TEXTURE_TINT_COLORS.pick(color);
+			BackpackItem.setColors(stack, tint, tint);
 			backpackItems.add(stack);
 		}
 	}

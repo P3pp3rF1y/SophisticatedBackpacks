@@ -155,11 +155,74 @@ public class BackpackWrapper implements IBackpackWrapper {
 		return wrapper;
 	}
 
+	public static IBackpackWrapper createPreview(ItemStack backpackStack) {
+		if (backpackStack.has(ModCoreDataComponents.LINKED_STORAGE_ENDPOINT)) {
+			return BackpackLinkedStorageResolver.resolvePreview(backpackStack).orElse(Noop.INSTANCE);
+		}
+		ContainerContents contents = getPreviewSourceContents(backpackStack);
+		if (!isValidEffectivePreviewLayout(backpackStack, contents)) {
+			return Noop.INSTANCE;
+		}
+		BackpackItem backpackItem = (BackpackItem) backpackStack.getItem();
+		int inventorySlots = Math.max(backpackStack.getOrDefault(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, backpackItem.getNumberOfSlots()),
+				backpackItem.getNumberOfSlots());
+		int upgradeSlots = Math.max(backpackStack.getOrDefault(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, backpackItem.getNumberOfUpgradeSlots()),
+				backpackItem.getNumberOfUpgradeSlots());
+		int columns = backpackStack.getOrDefault(ModDataComponents.COLUMNS_TAKEN, 0);
+		ItemStack previewStack = backpackStack.copy();
+		previewStack.set(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, inventorySlots);
+		previewStack.set(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, upgradeSlots);
+		return new BackpackWrapper(previewStack, false, new DetachedBackpackContentsSource(contents.copy(), true));
+	}
+
+	static boolean isValidEffectivePreviewLayout(ItemStack stack, ContainerContents contents) {
+		int columns = stack.getOrDefault(ModDataComponents.COLUMNS_TAKEN, 0);
+		if (!isValidPreviewLayout(stack, contents, columns)) {
+			return false;
+		}
+		BackpackItem backpackItem = (BackpackItem) stack.getItem();
+		int inventorySlots = Math.max(stack.getOrDefault(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, backpackItem.getNumberOfSlots()),
+				backpackItem.getNumberOfSlots());
+		int upgradeSlots = Math.max(stack.getOrDefault(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, backpackItem.getNumberOfUpgradeSlots()),
+				backpackItem.getNumberOfUpgradeSlots());
+		return inventorySlots <= Config.Server.BackpackConfig.MAX_INVENTORY_SLOTS && upgradeSlots <= Config.Server.BackpackConfig.MAX_UPGRADE_SLOTS
+				&& isValidPreviewColumns(inventorySlots, columns)
+				&& contents.hasValidPreviewPartitions((int) (inventorySlots - (long) InventoryLayout.getNumberOfRows(inventorySlots) * columns));
+	}
+
+	static boolean isValidPreviewLayout(ItemStack stack, ContainerContents contents, int columnsTaken) {
+		if (!(stack.getItem() instanceof BackpackItem backpackItem)) {
+			return false;
+		}
+		int inventorySlots = stack.getOrDefault(ModCoreDataComponents.NUMBER_OF_INVENTORY_SLOTS, backpackItem.getNumberOfSlots());
+		int upgradeSlots = stack.getOrDefault(ModCoreDataComponents.NUMBER_OF_UPGRADE_SLOTS, backpackItem.getNumberOfUpgradeSlots());
+		int carrierColumnsTaken = stack.getOrDefault(ModDataComponents.COLUMNS_TAKEN, 0);
+		return inventorySlots >= 1 && inventorySlots <= Config.Server.BackpackConfig.MAX_INVENTORY_SLOTS && upgradeSlots >= 0
+				&& upgradeSlots <= Config.Server.BackpackConfig.MAX_UPGRADE_SLOTS && contents.upgrades().stacks().size() <= upgradeSlots
+				&& isValidPreviewColumns(inventorySlots, columnsTaken) && isValidPreviewColumns(inventorySlots, carrierColumnsTaken)
+				&& contents.hasValidPreviewPartitions((int) (inventorySlots - (long) InventoryLayout.getNumberOfRows(inventorySlots) * columnsTaken));
+	}
+
+	private static boolean isValidPreviewColumns(int inventorySlots, int columnsTaken) {
+		return columnsTaken >= 0 && columnsTaken < InventoryLayout.getBaseColumns(inventorySlots)
+				&& inventorySlots - (long) InventoryLayout.getNumberOfRows(inventorySlots) * columnsTaken >= 0;
+	}
+
+	static BackpackWrapper createDetachedWrapper(ItemStack backpackStack) {
+		return new BackpackWrapper(backpackStack.copy(), false, new DetachedBackpackContentsSource(getDetachedContents(backpackStack)));
+	}
+
+	public boolean isDetachedPreview() {
+		return contentsSource instanceof DetachedBackpackContentsSource;
+	}
+
 	private static ContainerContents getDetachedContents(ItemStack backpackStack) {
+		return getPreviewSourceContents(backpackStack).copy();
+	}
+
+	static ContainerContents getPreviewSourceContents(ItemStack backpackStack) {
 		UUID contentsUuid = backpackStack.get(ModCoreDataComponents.STORAGE_UUID);
-		return contentsUuid == null
-				? new ContainerContents()
-				: BackpackStorage.get().getBackpackContents(contentsUuid).map(ContainerContents::copy).orElseGet(ContainerContents::new);
+		return contentsUuid == null ? new ContainerContents() : BackpackStorage.get().getBackpackContents(contentsUuid).orElseGet(ContainerContents::new);
 	}
 
 	public static Optional<IBackpackWrapper> fromExistingData(ItemStack stack) {
@@ -221,7 +284,9 @@ public class BackpackWrapper implements IBackpackWrapper {
 			inventoryHandler = new BackpackInventoryHandler(getNumberOfInventorySlots() - (getNumberOfSlotRows() * getColumnsTaken()), this,
 					getBackpackContents(), () -> {
 						markBackpackContentsDirty();
-						getContentsUuid().ifPresent(uuid -> StorageWrapperRepository.invalidateStorageWrapperContents(uuid, this));
+						if (!isDetachedPreview()) {
+							getContentsUuid().ifPresent(uuid -> StorageWrapperRepository.invalidateStorageWrapperContents(uuid, this));
+						}
 						if (Thread.currentThread().getThreadGroup() == SidedThreadGroups.SERVER) {
 							inventorySlotChangeHandler.run();
 						}
@@ -360,6 +425,11 @@ public class BackpackWrapper implements IBackpackWrapper {
 						getBackpackStack().set(ModCoreDataComponents.RENDER_DATA, renderData.copy());
 						getSaveHandler.get().run();
 					});
+		} else if (Thread.currentThread().getThreadGroup() != SidedThreadGroups.SERVER) {
+			RenderData syncedRenderData = backpack.getOrDefault(ModCoreDataComponents.RENDER_DATA, RenderData.EMPTY);
+			if (!renderDataHandler.getData().equals(syncedRenderData)) {
+				renderDataHandler.reloadFrom(syncedRenderData);
+			}
 		}
 		renderDataValidationPending = true;
 		if (!contentsSource.usesCanonicalSlotNumbers() && previousNumberOfInventorySlots >= 0
@@ -720,7 +790,7 @@ public class BackpackWrapper implements IBackpackWrapper {
 
 	@Override
 	public void removeContentsUuid() {
-		if (contentsSource.usesLegacyBackpackDataMigration()) {
+		if (contentsSource.ownsBackpackStorageContents()) {
 			getContentsUuid().ifPresent(BackpackStorage.get()::removeBackpackContents);
 		}
 		removeContentsUUIDTag();
@@ -1218,7 +1288,7 @@ public class BackpackWrapper implements IBackpackWrapper {
 
 		@Override
 		public void markDirty() {
-			BackpackStorage.get().setDirty();
+			getContentsUuid().ifPresentOrElse(uuid -> BackpackStorage.get().markContentsChanged(uuid), () -> BackpackStorage.get().setDirty());
 		}
 
 		@Override
@@ -1227,16 +1297,27 @@ public class BackpackWrapper implements IBackpackWrapper {
 		}
 
 		@Override
-		public boolean usesLegacyBackpackDataMigration() {
+		public boolean ownsBackpackStorageContents() {
 			return true;
 		}
 	}
 
 	private static class DetachedBackpackContentsSource implements IBackpackContentsSource {
 		private ContainerContents contents;
+		private final boolean canonicalSlotNumbers;
 
 		private DetachedBackpackContentsSource(ContainerContents contents) {
+			this(contents, false);
+		}
+
+		private DetachedBackpackContentsSource(ContainerContents contents, boolean canonicalSlotNumbers) {
 			this.contents = contents;
+			this.canonicalSlotNumbers = canonicalSlotNumbers;
+		}
+
+		@Override
+		public boolean usesCanonicalSlotNumbers() {
+			return canonicalSlotNumbers;
 		}
 
 		@Override

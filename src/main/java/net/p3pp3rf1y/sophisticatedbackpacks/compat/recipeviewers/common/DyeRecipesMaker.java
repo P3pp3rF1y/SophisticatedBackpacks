@@ -2,6 +2,7 @@ package net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -41,7 +42,8 @@ public class DyeRecipesMaker {
 			List<DyeVariantPair> variants = new ArrayList<>();
 			for (DyeColor color : DyeColor.values()) {
 				ItemStack backpackOutput = new ItemStack(backpackItem);
-				BackpackWrapper.fromStack(backpackOutput).setColors(color.getTextureDiffuseColor(), color.getTextureDiffuseColor());
+				int tint = CommonColors.TEXTURE_TINT_COLORS.pick(color);
+				BackpackWrapper.fromStack(backpackOutput).setColors(tint, tint);
 				variants.add(new DyeVariantPair(new ItemStack(dyeItem(color)), backpackOutput));
 			}
 			Identifier id = Identifier.fromNamespaceAndPath(SophisticatedBackpacks.MOD_ID,
@@ -110,7 +112,7 @@ public class DyeRecipesMaker {
 			return false;
 		}
 		for (DyeColor dyeColor : DyeColor.values()) {
-			if (dyeColor.getTextureDiffuseColor() == mainColor) {
+			if (CommonColors.TEXTURE_TINT_COLORS.pick(dyeColor) == mainColor) {
 				return true;
 			}
 		}

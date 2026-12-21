@@ -18,7 +18,6 @@ import net.neoforged.neoforge.common.data.GlobalLootModifierProvider;
 import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
 import net.neoforged.neoforge.common.loot.LootModifier;
 import net.neoforged.neoforge.common.loot.LootTableIdCondition;
-import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 
 import java.util.Optional;
@@ -28,7 +27,7 @@ public class BackpackLootModifierProvider extends GlobalLootModifierProvider {
 	private static final int DEFAULT_PRIORITY = 1000;
 
 	BackpackLootModifierProvider(PackOutput packOutput, CompletableFuture<HolderLookup.Provider> registries) {
-		super(packOutput, registries, SophisticatedBackpacks.MOD_ID);
+		super(packOutput, registries);
 	}
 
 	@Override

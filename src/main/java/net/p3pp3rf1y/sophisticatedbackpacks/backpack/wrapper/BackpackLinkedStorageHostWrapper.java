@@ -29,8 +29,17 @@ public class BackpackLinkedStorageHostWrapper extends BackpackWrapper implements
 		return new BackpackLinkedStorageHostWrapper(contents, ItemStack.CODEC.parse(NbtOps.INSTANCE, virtualCarrier).getOrThrow());
 	}
 
+	public static boolean isValidPreview(ILinkedStorageContents contents, CompoundTag virtualCarrier) {
+		return ItemStack.CODEC.parse(NbtOps.INSTANCE, virtualCarrier).result()
+				.filter(stack -> isValidPreviewLayout(stack, contents.contents(), contents.getColumnsTaken())).isPresent();
+	}
+
+	public static boolean isValidClientCarrier(CompoundTag virtualCarrier) {
+		return ItemStack.CODEC.parse(NbtOps.INSTANCE, virtualCarrier).result().filter(stack -> stack.getItem() instanceof BackpackItem).isPresent();
+	}
+
 	public BackpackLinkedStorageHostWrapper(ILinkedStorageContents contents, ItemStack virtualCarrier) {
-		super(requireBackpackVirtualCarrier(virtualCarrier), new LinkedStorageBackpackContentsSource(contents));
+		super(requireBackpackVirtualCarrier(contents, virtualCarrier), new LinkedStorageBackpackContentsSource(contents));
 		this.contents = contents;
 		setUpgradeCachesInvalidatedHandler(contents::onHandlersInvalidated);
 		BackpackItem backpackItem = (BackpackItem) getBackpack().getItem();
@@ -41,11 +50,19 @@ public class BackpackLinkedStorageHostWrapper extends BackpackWrapper implements
 		configureRenderInfo();
 	}
 
-	private static ItemStack requireBackpackVirtualCarrier(ItemStack virtualCarrier) {
+	private static ItemStack requireBackpackVirtualCarrier(ILinkedStorageContents contents, ItemStack virtualCarrier) {
 		if (!(virtualCarrier.getItem() instanceof BackpackItem)) {
 			throw new IllegalArgumentException("Linked storage virtual carrier must be a Backpack");
 		}
+		if (contents.isDetached() && !isValidPreviewLayout(virtualCarrier, contents.contents(), contents.getColumnsTaken())) {
+			throw new IllegalArgumentException("Invalid linked backpack preview layout");
+		}
 		return virtualCarrier;
+	}
+
+	@Override
+	public boolean isDetachedPreview() {
+		return contents.isDetached();
 	}
 
 	private void configureRenderInfo() {

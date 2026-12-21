@@ -22,7 +22,7 @@ interface IBackpackContentsSource {
 		return getContentsUuid().isPresent();
 	}
 
-	default boolean usesLegacyBackpackDataMigration() {
+	default boolean ownsBackpackStorageContents() {
 		return false;
 	}
 

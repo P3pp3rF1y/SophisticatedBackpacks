@@ -2,13 +2,12 @@ package net.p3pp3rf1y.sophisticatedbackpacks.command;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
 import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -41,38 +40,39 @@ import java.util.concurrent.TimeUnit;
 public class DynamicCommand {
 	static final Cache<String, DynamicTemplate> DYNAMIC_CACHE = CacheBuilder.newBuilder().expireAfterAccess(5, TimeUnit.MINUTES).build();
 
-	static ArgumentBuilder<CommandSourceStack, ?> register(CommandBuildContext commandBuildContext) {
+	static ArgumentBuilder<CommandSourceStack, ?> register() {
 		return Commands.literal("dynamic")
 				.then(Commands.literal("begin")
-						.then(Commands.argument("templateName", StringArgumentType.word())
-								.then(Commands.argument("backpackItem", BackpackItemArgumentType.item(commandBuildContext))
+						.then(Commands.argument("templateName", StringArgument.word())
+								.then(Commands.argument("backpackItem", BackpackItemArgumentType.item())
 										.executes(context -> beginNewDynamic(context.getSource(), context.getArgument("templateName", String.class),
-												BackpackItemArgumentType.getItem(context, "backpackItem"))))
+												context.getArgument("backpackItem", ItemInput.class))))
 								.then(Commands.argument("baseTemplateName", BackpackTemplateArgumentType.templateName())
 										.executes(context -> beginBasedDynamic(context.getSource(), context.getArgument("templateName", String.class),
 												BackpackTemplateArgumentType.getId(context, "baseTemplateName"))))))
 				.then(Commands.literal("addItem")
-						.then(Commands.argument("templateName", StringArgumentType.word())
-								.then(Commands.argument("slot", IntegerArgumentType.integer())
-										.then(Commands.argument("item", ItemArgument.item(commandBuildContext))
+						.then(Commands.argument("templateName", StringArgument.word())
+								.then(Commands.argument("slot", IntegerArgument.integer())
+										.then(Commands.argument("item", ItemArgument.item())
 												.executes(context -> addDynamic(context.getSource(), context.getArgument("templateName", String.class),
-														IntegerArgumentType.getInteger(context, "slot"), ItemArgument.getItem(context, "item"), 1, false))
-												.then(Commands.argument("count", IntegerArgumentType.integer(1))
+														IntegerArgument.getInteger(context, "slot"), ItemArgument.getItem(context, "item"), 1, false))
+												.then(Commands
+														.argument("count", IntegerArgument.integer(1))
 														.executes(context -> addDynamic(context.getSource(), context.getArgument("templateName", String.class),
-																IntegerArgumentType.getInteger(context, "slot"), ItemArgument.getItem(context, "item"),
-																IntegerArgumentType.getInteger(context, "count"), false)))))
-								.then(Commands.argument("item", ItemArgument.item(commandBuildContext))
+																IntegerArgument.getInteger(context, "slot"), ItemArgument.getItem(context, "item"),
+																IntegerArgument.getInteger(context, "count"), false)))))
+								.then(Commands.argument("item", ItemArgument.item())
 										.executes(context -> addDynamic(context.getSource(), context.getArgument("templateName", String.class), -1,
 												ItemArgument.getItem(context, "item"), 1, false))
-										.then(Commands.argument("count", IntegerArgumentType.integer(1))
+										.then(Commands.argument("count", IntegerArgument.integer(1))
 												.executes(context -> addDynamic(context.getSource(), context.getArgument("templateName", String.class), -1,
-														ItemArgument.getItem(context, "item"), IntegerArgumentType.getInteger(context, "count"), false))))))
+														ItemArgument.getItem(context, "item"), IntegerArgument.getInteger(context, "count"), false))))))
 				.then(Commands.literal("addUpgrade")
-						.then(Commands.argument("templateName", StringArgumentType.word())
-								.then(Commands.argument("item", BackpackUpgradeItemArgumentType.item(commandBuildContext))
+						.then(Commands.argument("templateName", StringArgument.word())
+								.then(Commands.argument("item", BackpackUpgradeItemArgumentType.item())
 										.executes(context -> addDynamic(context.getSource(), context.getArgument("templateName", String.class), -1,
 												ItemArgument.getItem(context, "item"), 1, true)))))
-				.then(Commands.literal("end").then(Commands.argument("templateName", StringArgumentType.word())
+				.then(Commands.literal("end").then(Commands.argument("templateName", StringArgument.word())
 						.executes(context -> endDynamic(context.getSource(), context.getArgument("templateName", String.class)))));
 	}
 

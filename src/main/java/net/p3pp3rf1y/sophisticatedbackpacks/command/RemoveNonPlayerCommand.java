@@ -1,9 +1,9 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.command;
 
-import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.BooleanArgument;
 import net.minecraft.network.chat.Component;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackStorage;
 
@@ -13,8 +13,8 @@ public class RemoveNonPlayerCommand {
 
 	@SuppressWarnings("java:S1452")
 	static ArgumentBuilder<CommandSourceStack, ?> register() {
-		return Commands.literal("removeNonPlayer").then(Commands.argument("onlyWithEmptyInventory", BoolArgumentType.bool())
-				.executes(context -> removeNonPlayerBackpacks(context.getSource(), BoolArgumentType.getBool(context, "onlyWithEmptyInventory"))));
+		return Commands.literal("removeNonPlayer").then(Commands.argument("onlyWithEmptyInventory", BooleanArgument.bool())
+				.executes(context -> removeNonPlayerBackpacks(context.getSource(), BooleanArgument.getBool(context, "onlyWithEmptyInventory"))));
 	}
 
 	private static int removeNonPlayerBackpacks(CommandSourceStack source, boolean onlyWithEmptyInventory) {

@@ -78,16 +78,14 @@ public record BackpackOpenPayload(int slotIndex, String identifier, String handl
 	private static void findAndOpenFirstBackpack(Player player) {
 		PlayerInventoryProvider.get().runOnBackpacks(player, (backpack, inventoryName, identifier, slot) -> {
 			BackpackContext.Item backpackContext = new BackpackContext.Item(inventoryName, identifier, slot);
-			player.openMenu(
-					new SophisticatedMenuProvider((w, p, pl) -> new BackpackContainer(w, pl, backpackContext), backpackContext.getDisplayName(player), false),
-					buffer -> backpackContext.toBuffer(buffer, player));
+			player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> new BackpackContainer(w, pl, backpackContext), backpackContext.getDisplayName(player),
+					false, buffer -> backpackContext.toBuffer(buffer, player)));
 			return true;
 		});
 	}
 
 	private static void openBackpack(Player player, BackpackContext backpackContext) {
-		player.openMenu(
-				new SophisticatedMenuProvider((w, p, pl) -> new BackpackContainer(w, pl, backpackContext), backpackContext.getDisplayName(player), false),
-				buffer -> backpackContext.toBuffer(buffer, player));
+		player.openMenu(new SophisticatedMenuProvider((w, p, pl) -> new BackpackContainer(w, pl, backpackContext), backpackContext.getDisplayName(player),
+				false, buffer -> backpackContext.toBuffer(buffer, player)));
 	}
 }

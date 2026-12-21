@@ -1,6 +1,7 @@
 package net.p3pp3rf1y.sophisticatedbackpacks.compat.recipeviewers.common;
 
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -56,7 +57,8 @@ public class BackpackSmithingUpgradeRecipesMaker {
 		backpackItems.add(new ItemStack(item));
 		for (DyeColor color : DyeColor.values()) {
 			ItemStack stack = new ItemStack(item);
-			BackpackItem.setColors(stack, color.getTextureDiffuseColor(), color.getTextureDiffuseColor());
+			int tint = CommonColors.TEXTURE_TINT_COLORS.pick(color);
+			BackpackItem.setColors(stack, tint, tint);
 			backpackItems.add(stack);
 		}
 	}

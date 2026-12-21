@@ -44,6 +44,7 @@ import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
 import net.neoforged.neoforge.client.model.UnbakedModelLoader;
 import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
 import net.neoforged.neoforge.client.model.pipeline.QuadBakingVertexConsumer;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
@@ -289,7 +290,7 @@ public class BackpackBlockModel implements UnbakedModel {
 		}
 
 		private static SliceSpec horizontalSliceSpecFromUv(List<BakedQuad> quads, AABB b, float ratio, Direction.Axis axis) {
-			ratio = Mth.clamp(ratio, 0f, 1f);
+			ratio = Math.clamp(ratio, 0f, 1f);
 			boolean lowUAtLowCoord = isLowUAtLowCoord(quads, axis);
 			return switch (axis) {
 				case X -> lowUAtLowCoord
@@ -385,10 +386,10 @@ public class BackpackBlockModel implements UnbakedModel {
 
 		private FluidCacheKey getFluidCacheKey(FluidStack fluid, int cachedSteps, float fillRatio) {
 			int step = cachedSteps > 0 ? ratioToStep(fillRatio, cachedSteps) : 0;
-			return new FluidCacheKey(fluid.getFluid(), fluid.getComponents(), step);
+			return new FluidCacheKey(fluid.getFluid(), fluid.getComponents(), step, fluid.typeHolder().is(Tags.Fluids.LIGHTER_THAN_AIR));
 		}
 
-		private record FluidCacheKey(Fluid fluid, DataComponentMap components, int step) {
+		private record FluidCacheKey(Fluid fluid, DataComponentMap components, int step, boolean lighterThanAir) {
 		}
 
 		private QuadCollection getTankFluidFromModel(ModelPart fluidPart, FluidStack fluidStack, float ratio, boolean isLeft) {
@@ -435,7 +436,7 @@ public class BackpackBlockModel implements UnbakedModel {
 			}
 
 			float stepRatio = stepToRatio(step, steps);
-			boolean lighterThanAir = fluidStack.getFluid().getFluidType().isLighterThanAir();
+			boolean lighterThanAir = fluidStack.typeHolder().is(Tags.Fluids.LIGHTER_THAN_AIR);
 
 			double cut = lighterThanAir ? max.maxY - (max.maxY - max.minY) * stepRatio : max.minY + (max.maxY - max.minY) * stepRatio;
 
@@ -597,12 +598,12 @@ public class BackpackBlockModel implements UnbakedModel {
 		}
 
 		private static int ratioToStep(float ratio, int steps) {
-			ratio = Mth.clamp(ratio, 0f, 1f);
+			ratio = Math.clamp(ratio, 0f, 1f);
 			if (steps <= 0) {
 				return 0;
 			}
 			int step = Mth.floor(ratio * steps + 1e-6f);
-			return Mth.clamp(step, 0, steps);
+			return Math.clamp(step, 0, steps);
 		}
 
 		private static float stepToRatio(int step, int steps) {
@@ -734,7 +735,7 @@ public class BackpackBlockModel implements UnbakedModel {
 
 			float denom = cb - ca;
 			float t = denom == 0f ? 0f : (cut - ca) / denom;
-			t = Mth.clamp(t, 0f, 1f);
+			t = Math.clamp(t, 0f, 1f);
 
 			return new Vert(Mth.lerp(t, a.x, b.x), Mth.lerp(t, a.y, b.y), Mth.lerp(t, a.z, b.z), Mth.lerp(t, a.u, b.u), Mth.lerp(t, a.v, b.v));
 		}
@@ -891,7 +892,7 @@ public class BackpackBlockModel implements UnbakedModel {
 			if (bestPixelSpan <= 0)
 				return 0;
 
-			return Mth.clamp((int) Math.round(bestPixelSpan), 1, 64);
+			return Math.clamp((int) Math.round(bestPixelSpan), 1, 64);
 		}
 
 		@Override

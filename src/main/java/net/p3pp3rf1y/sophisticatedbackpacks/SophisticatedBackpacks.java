@@ -81,10 +81,10 @@ public class SophisticatedBackpacks {
 	}
 
 	private static void setup(FMLCommonSetupEvent event) {
-		event.enqueueWork(ModItems::registerDispenseBehavior);
 		event.enqueueWork(ModItems::registerCauldronInteractions);
 		event.enqueueWork(() -> {
-			LinkedStorageHostFactories.register(BackpackLinkedStorageHostWrapper.FACTORY_ID, BackpackLinkedStorageHostWrapper::create);
+			LinkedStorageHostFactories.register(BackpackLinkedStorageHostWrapper.FACTORY_ID, BackpackLinkedStorageHostWrapper::create,
+					BackpackLinkedStorageHostWrapper::isValidPreview);
 			LinkedStorageEndpointAccessProviders.register(new BackpackLinkedStorageEndpointAccessProvider());
 		});
 	}

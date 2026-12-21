@@ -102,9 +102,9 @@ public class SmithingUpgradeTab extends UpgradeSettingsTab<SmithingUpgradeContai
 			renderSlotBg(guiGraphics, getContainer().getAdditionalSlot());
 			renderSlotBg(guiGraphics, getContainer().getResultSlot());
 
-			templateIcon.extractRenderState(screen.getMenu(), guiGraphics, 0, screen.getLeftX(), screen.getTopY());
-			baseIcon.extractRenderState(screen.getMenu(), guiGraphics, 0, screen.getLeftX(), screen.getTopY());
-			additionalIcon.extractRenderState(screen.getMenu(), guiGraphics, 0, screen.getLeftX(), screen.getTopY());
+			templateIcon.extractRenderState(screen.getMenu(), guiGraphics, screen.getLeftX(), screen.getTopY());
+			baseIcon.extractRenderState(screen.getMenu(), guiGraphics, screen.getLeftX(), screen.getTopY());
+			additionalIcon.extractRenderState(screen.getMenu(), guiGraphics, screen.getLeftX(), screen.getTopY());
 		}
 	}
 

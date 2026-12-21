@@ -7,8 +7,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.p3pp3rf1y.sophisticatedbackpacks.SophisticatedBackpacks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackStorage;
-import net.p3pp3rf1y.sophisticatedcore.client.render.ClientStorageContentsTooltipBase;
 import net.p3pp3rf1y.sophisticatedcore.inventory.ContainerContents;
+import net.p3pp3rf1y.sophisticatedcore.inventory.StorageWrapperRepository;
+import net.p3pp3rf1y.sophisticatedcore.util.NoopStorageWrapper;
 import org.jspecify.annotations.Nullable;
 
 import java.util.UUID;
@@ -28,7 +29,8 @@ public record BackpackContentsPayload(UUID backpackUuid, @Nullable ContainerCont
 			return;
 		}
 
-		BackpackStorage.get().setBackpackContents(payload.backpackUuid, payload.backpackContents);
-		ClientStorageContentsTooltipBase.refreshContents();
+		if (BackpackStorage.get().setBackpackContentsIfChanged(payload.backpackUuid, payload.backpackContents)) {
+			StorageWrapperRepository.invalidateStorageWrapperContents(payload.backpackUuid, NoopStorageWrapper.INSTANCE);
+		}
 	}
 }

@@ -507,7 +507,7 @@ public final class SleepingBagService {
 			BlockPos pos = snapshot.getPos();
 			level.markAndNotifyBlock(pos, level.getChunkAt(pos), snapshot.getState(), level.getBlockState(pos), Block.UPDATE_ALL, Block.UPDATE_LIMIT);
 		}
-		level.playSound(null, backpackPos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1, 1);
+		level.playSound(null, backpackPos, SoundEvents.WOOL.placeSound().orElseThrow().value(), SoundSource.BLOCKS, 1, 1);
 	}
 
 	public static boolean tryPackDeploymentAt(Player player, BlockPos pos) {

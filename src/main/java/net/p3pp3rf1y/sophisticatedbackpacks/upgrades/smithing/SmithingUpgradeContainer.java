@@ -177,7 +177,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 		@Override
 		protected void createResultSlot(ItemCombinerMenuSlotDefinition slotDefinition) {
 			this.addSlot(new Slot(this.resultSlots, slotDefinition.getResultSlot().slotIndex(), slotDefinition.getResultSlot().x(),
-					slotDefinition.getResultSlot().y()) {
+					slotDefinition.getResultSlot().y(), Slot.Section.RESULT) {
 				public boolean mayPlace(ItemStack stack) {
 					return false;
 				}

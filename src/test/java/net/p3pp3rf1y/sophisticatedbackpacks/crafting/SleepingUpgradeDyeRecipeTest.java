@@ -7,6 +7,7 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.util.CommonColors;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -47,7 +48,7 @@ class SleepingUpgradeDyeRecipeTest {
 
 		ItemStack result = assemble(upgrade, new ItemStack(Items.DYE.red()));
 
-		assertEquals(DyeColor.RED.getTextureDiffuseColor() & 0xFFFFFF, SleepingUpgradeItem.getColor(result));
+		assertEquals(CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.RED) & 0xFFFFFF, SleepingUpgradeItem.getColor(result));
 		assertEquals(SleepingUpgradeItem.DEFAULT_COLOR, SleepingUpgradeItem.getColor(upgrade));
 		assertFalse(upgrade.has(ModDataComponents.SLEEPING_BAG_COLOR));
 		assertTrue(result.getOrDefault(ModDataComponents.SLEEPING_KEY_INTERACTION, false));
@@ -74,7 +75,7 @@ class SleepingUpgradeDyeRecipeTest {
 
 		ItemStack result = assemble(upgrade, dye);
 
-		assertEquals(DyeColor.WHITE.getTextureDiffuseColor() & 0xFFFFFF, SleepingUpgradeItem.getColor(result));
+		assertEquals(CommonColors.TEXTURE_TINT_COLORS.pick(DyeColor.WHITE) & 0xFFFFFF, SleepingUpgradeItem.getColor(result));
 		assertTrue(result.has(ModDataComponents.SLEEPING_BAG_COLOR));
 	}
 
