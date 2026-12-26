@@ -2,6 +2,7 @@ package net.p3pp3rf1y.sophisticatedbackpacks.upgrades.smithing;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -10,6 +11,7 @@ import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipeInput;
+import net.minecraft.world.level.Level;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ICraftingContainer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
@@ -54,7 +56,15 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 	@Override
 	public void setUpgradeWrapper(IUpgradeWrapper updatedUpgradeWrapper) {
 		super.setUpgradeWrapper(updatedUpgradeWrapper);
-		smithingMenuDelegate.createResult();
+		smithingMenuDelegate.slotsChanged(smithingMenuDelegate.getInputSlots());
+	}
+
+	@Override
+	public void refreshRecipeResult() {
+		Container inputs = smithingMenuDelegate.getInputSlots();
+		if (recipeInputsChanged(inputs) || smithingMenuDelegate.resultNeedsRefresh) {
+			smithingMenuDelegate.slotsChanged(inputs);
+		}
 	}
 
 	public boolean shouldShiftClickIntoStorage() {
@@ -118,6 +128,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 	}
 
 	private class PersistableSmithingMenu extends SmithingMenu {
+		private boolean resultNeedsRefresh;
 
 		public PersistableSmithingMenu(Inventory playerInventory) {
 			super(0, playerInventory,
@@ -129,7 +140,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 		@Override
 		protected void createInputSlots(ItemCombinerMenuSlotDefinition itemCombinerMenuSlotDefinition) {
 			for (final ItemCombinerMenuSlotDefinition.SlotDefinition slotDefinition : itemCombinerMenuSlotDefinition.getSlots()) {
-				this.addSlot(new SlotSuppliedHandler(upgradeWrapper::getInventory, slotDefinition.slotIndex(), 0, 0) {
+				this.addSlot(new SlotSuppliedHandler(supplyFromWrapper(SmithingUpgradeWrapper::getInventory), slotDefinition.slotIndex(), 0, 0) {
 					@Override
 					public void setChanged() {
 						super.setChanged();
@@ -178,6 +189,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 
 				public void onTake(Player player, ItemStack stack) {
 					PersistableSmithingMenu.this.onTake(player, stack);
+					resultNeedsRefresh = true;
 				}
 
 				@Override
@@ -194,14 +206,34 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 			onResultChanged.run();
 		}
 
+		@Override
+		protected boolean mayPickup(Player player, boolean hasStack) {
+			Level level = player.level();
+			if (!level.isClientSide()) {
+				return super.mayPickup(player, hasStack);
+			}
+			return hasStack && level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, getSmithingRecipeInput(), level).isPresent();
+		}
+
+		@Override
+		public void createResult() {
+			if (player.level() instanceof ServerLevel) {
+				recipeInputsChanged(inputSlots);
+				resultNeedsRefresh = false;
+				super.createResult();
+			}
+		}
+
 		public Container getInputSlots() {
 			return inputSlots;
 		}
 
 		public void setSelectedRecipe(ResourceLocation recipeId) {
-			SmithingRecipeInput smithingRecipeInput = new SmithingRecipeInput(getTemplateSlot().getItem(), getBaseSlot().getItem(),
-					getAdditionalSlot().getItem());
-			RecipeHelper.safeGetRecipeFor(RecipeType.SMITHING, smithingRecipeInput, recipeId).ifPresent(recipe -> selectedRecipe = recipe);
+			RecipeHelper.safeGetRecipeFor(RecipeType.SMITHING, getSmithingRecipeInput(), recipeId).ifPresent(recipe -> selectedRecipe = recipe);
+		}
+
+		private SmithingRecipeInput getSmithingRecipeInput() {
+			return new SmithingRecipeInput(inputSlots.getItem(TEMPLATE_SLOT), inputSlots.getItem(BASE_SLOT), inputSlots.getItem(ADDITIONAL_SLOT));
 		}
 	}
 }
