@@ -9,6 +9,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.ICraftingContainer;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
@@ -54,7 +55,15 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 	@Override
 	public void setUpgradeWrapper(IUpgradeWrapper updatedUpgradeWrapper) {
 		super.setUpgradeWrapper(updatedUpgradeWrapper);
-		smithingMenuDelegate.createResult();
+		smithingMenuDelegate.slotsChanged(smithingMenuDelegate.getInputSlots());
+	}
+
+	@Override
+	public void refreshRecipeResult() {
+		Container inputs = smithingMenuDelegate.getInputSlots();
+		if (recipeInputsChanged(inputs) || smithingMenuDelegate.resultNeedsRefresh) {
+			smithingMenuDelegate.slotsChanged(inputs);
+		}
 	}
 
 	public boolean shouldShiftClickIntoStorage() {
@@ -118,6 +127,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 	}
 
 	private class PersistableSmithingMenu extends SmithingMenu {
+		private boolean resultNeedsRefresh;
 
 		public PersistableSmithingMenu(Inventory playerInventory) {
 			super(0, playerInventory,
@@ -129,7 +139,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 		@Override
 		protected void createInputSlots(ItemCombinerMenuSlotDefinition itemCombinerMenuSlotDefinition) {
 			for (final ItemCombinerMenuSlotDefinition.SlotDefinition slotDefinition : itemCombinerMenuSlotDefinition.getSlots()) {
-				this.addSlot(new SlotSuppliedHandler(upgradeWrapper::getInventory, slotDefinition.slotIndex(), 0, 0) {
+				this.addSlot(new SlotSuppliedHandler(supplyFromWrapper(SmithingUpgradeWrapper::getInventory), slotDefinition.slotIndex(), 0, 0) {
 					@Override
 					public void setChanged() {
 						super.setChanged();
@@ -178,6 +188,7 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 
 				public void onTake(Player player, ItemStack stack) {
 					PersistableSmithingMenu.this.onTake(player, stack);
+					resultNeedsRefresh = true;
 				}
 
 				@Override
@@ -192,6 +203,28 @@ public class SmithingUpgradeContainer extends UpgradeContainerBase<SmithingUpgra
 		public void slotsChanged(Container pInventory) {
 			createResult();
 			onResultChanged.run();
+		}
+
+		@Override
+		protected boolean mayPickup(Player player, boolean hasStack) {
+			Level level = player.level();
+			if (!level.isClientSide()) {
+				return hasStack && super.mayPickup(player, true);
+			}
+			return hasStack && level.getRecipeManager().getRecipeFor(RecipeType.SMITHING, inputSlots, level).isPresent();
+		}
+
+		@Override
+		public void createResult() {
+			if (!player.level().isClientSide()) {
+				recipeInputsChanged(inputSlots);
+				resultNeedsRefresh = false;
+				// Vanilla leaves the previous result in place when the new output's feature is disabled.
+				selectedRecipe = null;
+				resultSlots.setRecipeUsed(null);
+				resultSlots.setItem(0, ItemStack.EMPTY);
+				super.createResult();
+			}
 		}
 
 		public Container getInputSlots() {

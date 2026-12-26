@@ -60,6 +60,11 @@ public class AnvilUpgradeContainer extends UpgradeContainerBase<AnvilUpgradeWrap
 		return upgradeWrapper.shouldShiftClickIntoStorage();
 	}
 
+	@Override
+	public void refreshRecipeResult() {
+		anvilMenuDelegate.refreshSharedInputs();
+	}
+
 	public boolean isProcessingOnTakeLogic() {
 		return processingOnTakeLogic;
 	}
@@ -95,13 +100,40 @@ public class AnvilUpgradeContainer extends UpgradeContainerBase<AnvilUpgradeWrap
 	}
 
 	private class PersistableAnvilMenu extends AnvilMenu {
+		private String resultName = "";
+		private boolean resultInfiniteMaterials;
+		private boolean resultNeedsRefresh;
 
 		public PersistableAnvilMenu(Inventory playerInventory) {
 			super(0, playerInventory,
 					playerInventory.player.level().isClientSide()
 							? ContainerLevelAccess.NULL
 							: ContainerLevelAccess.create(playerInventory.player.level(), playerInventory.player.blockPosition()));
-			super.setItemName(upgradeWrapper.getItemName());
+			setItemName(upgradeWrapper.getItemName());
+		}
+
+		private void refreshSharedInputs() {
+			String name = upgradeWrapper.getItemName();
+			if ((recipeInputsChanged(inputSlots) || resultNeedsRefresh || !resultName.equals(name)
+					|| resultInfiniteMaterials != player.getAbilities().instabuild) && !setItemName(name)) {
+				createResult();
+			}
+		}
+
+		@Override
+		public boolean setItemName(String name) {
+			resultName = name;
+			return super.setItemName(name);
+		}
+
+		@Override
+		public void createResult() {
+			if (!player.level().isClientSide) {
+				recipeInputsChanged(inputSlots);
+				resultInfiniteMaterials = player.getAbilities().instabuild;
+				resultNeedsRefresh = false;
+			}
+			super.createResult();
 		}
 
 		@Override
@@ -162,8 +194,12 @@ public class AnvilUpgradeContainer extends UpgradeContainerBase<AnvilUpgradeWrap
 		@Override
 		protected void onTake(Player player, ItemStack stack) {
 			processingOnTakeLogic = true;
-			super.onTake(player, stack);
-			processingOnTakeLogic = false;
+			try {
+				super.onTake(player, stack);
+			} finally {
+				resultNeedsRefresh = true;
+				processingOnTakeLogic = false;
+			}
 		}
 	}
 }
