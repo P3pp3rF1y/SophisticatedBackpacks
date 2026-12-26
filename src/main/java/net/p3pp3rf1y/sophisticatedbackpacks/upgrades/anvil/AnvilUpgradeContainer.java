@@ -53,6 +53,11 @@ public class AnvilUpgradeContainer extends UpgradeContainerBase<AnvilUpgradeWrap
 		nameChangeListener.run();
 	}
 
+	@Override
+	public void refreshRecipeResult() {
+		anvilMenuDelegate.refreshSharedInputs();
+	}
+
 	public boolean shouldShiftClickIntoStorage() {
 		return upgradeWrapper.shouldShiftClickIntoStorage();
 	}
@@ -92,13 +97,36 @@ public class AnvilUpgradeContainer extends UpgradeContainerBase<AnvilUpgradeWrap
 	}
 
 	private class PersistableAnvilMenu extends AnvilMenu {
+		private String resultName = "";
+		private boolean resultInfiniteMaterials;
 
 		public PersistableAnvilMenu(Inventory playerInventory) {
 			super(0, playerInventory,
 					playerInventory.player.level().isClientSide()
 							? ContainerLevelAccess.NULL
 							: ContainerLevelAccess.create(playerInventory.player.level(), playerInventory.player.blockPosition()));
-			super.setItemName(upgradeWrapper.getItemName());
+			setItemName(upgradeWrapper.getItemName());
+		}
+
+		private void refreshSharedInputs() {
+			String name = upgradeWrapper.getItemName();
+			if ((recipeInputsChanged(inputSlots) || !resultName.equals(name) || resultInfiniteMaterials != player.hasInfiniteMaterials())
+					&& !setItemName(name)) {
+				createResult();
+			}
+		}
+
+		@Override
+		public boolean setItemName(String name) {
+			resultName = name;
+			return super.setItemName(name);
+		}
+
+		@Override
+		protected void createResultInternal() {
+			recipeInputsChanged(inputSlots);
+			resultInfiniteMaterials = player.hasInfiniteMaterials();
+			super.createResultInternal();
 		}
 
 		@Override
@@ -168,6 +196,7 @@ public class AnvilUpgradeContainer extends UpgradeContainerBase<AnvilUpgradeWrap
 				upgradeWrapper.setItemName("");
 				nameChangeListener.run();
 			}
+			invalidateRecipeInputs();
 			processingOnTakeLogic = false;
 		}
 	}
