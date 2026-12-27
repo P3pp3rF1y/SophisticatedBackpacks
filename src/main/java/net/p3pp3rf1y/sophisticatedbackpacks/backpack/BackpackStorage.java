@@ -6,6 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.Identifier;
@@ -96,9 +97,15 @@ public class BackpackStorage extends SavedData {
 		}
 
 		try {
-			CompoundTag tag = storage.readTagFromDisk(legacyDataFile, null, SharedConstants.getCurrentVersion().dataVersion().version());
+			int targetVersion = SharedConstants.getCurrentVersion().dataVersion().version();
+			CompoundTag tag = storage.readTagFromDisk(legacyDataFile, null, targetVersion);
 			RegistryOps<Tag> ops = server.registryAccess().createSerializationContext(NbtOps.INSTANCE);
-			return tag.getCompound("data").flatMap(data -> deserialize(data, ops));
+			return tag.getCompound("data").flatMap(data -> {
+				if (tag.get("DataVersion") instanceof IntTag version && LegacyBackpackItemMigration.needsMigration(version.value(), targetVersion)) {
+					new LegacyBackpackItemMigration(server.getFixerUpper(), version.value(), targetVersion).update(data);
+				}
+				return deserialize(data, ops);
+			});
 		} catch (IOException e) {
 			SophisticatedBackpacks.LOGGER.error("Failed to read legacy backpack storage from {}", legacyDataFile, e);
 			return Optional.empty();
