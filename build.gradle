@@ -329,8 +329,8 @@ publishing {
     }
 }
 
-def sharedChangelogScript = file('../../MultiWorkspace1.20.1/gradle/changelog.gradle')
-apply from: sharedChangelogScript.exists() ? sharedChangelogScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/1.20.x/gradle/changelog.gradle'
+def sharedChangelogScript = file('../gradle/changelog.gradle')
+apply from: sharedChangelogScript.exists() ? sharedChangelogScript : 'https://raw.githubusercontent.com/P3pp3rF1y/MultiWorkspace/26.3/gradle/changelog.gradle'
 
 task curseforge(type: net.darkhax.curseforgegradle.TaskPublishCurseForge) {
     dependsOn 'generateChangelog'
