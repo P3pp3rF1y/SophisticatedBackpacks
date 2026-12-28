@@ -355,7 +355,7 @@
   "sophisticatedbackpacks.configuration.maxInputOutput": "Ліміт передачі",
   "sophisticatedbackpacks.configuration.stackMultiplierRatio": "Масштабування покращення «Стос»",
   "sophisticatedbackpacks.configuration.capacityPerSlotRow": "Ємність резервуара на рядок",
-  "sophisticatedbackpacks.configuration.autoFillDrainContainerCooldown": "Перезарядка наповнення/спушення контейнера",
+  "sophisticatedbackpacks.configuration.autoFillDrainContainerCooldown": "Перезарядка наповнення/спустошення контейнера",
   "sophisticatedbackpacks.configuration.energyPerSlotRow": "Енергія на рядок",
   "sophisticatedbackpacks.configuration.basicMaxSlotCost": "Базова макс. вартість слота",
   "sophisticatedbackpacks.configuration.advancedMaxSlotCost": "Просунута макс. вартість слота",
