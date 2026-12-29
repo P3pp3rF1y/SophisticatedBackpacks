@@ -49,7 +49,6 @@ import net.p3pp3rf1y.sophisticatedcore.inventory.StorageWrapperRepository;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.ClientLinkedStorageContents;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageEndpointData;
 import net.p3pp3rf1y.sophisticatedcore.linkedstorage.LinkedStorageHostDescriptor;
-import net.p3pp3rf1y.sophisticatedcore.network.ItemStackReference;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -62,7 +61,6 @@ import org.mockito.MockedStatic;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -1101,9 +1099,7 @@ class BackpackPreviewTest {
 
 	private static class OrdinaryTooltipFixture implements AutoCloseable {
 		private final Fixture context = new Fixture();
-		private final MockedStatic<ItemStackReference> references = mockStatic(ItemStackReference.class);
 		private final MockedStatic<ClientPacketDistributor> packets = mockStatic(ClientPacketDistributor.class);
-		private final ItemStackReference reference = new ItemStackReference(ItemStackReference.PLAYER_INVENTORY, 0, "", "");
 		private final ItemStack backpack = backpack(context.uuid);
 		private final TestTooltip tooltip = new TestTooltip(backpack);
 		private final Font font = mock(Font.class);
@@ -1113,7 +1109,6 @@ class BackpackPreviewTest {
 		private OrdinaryTooltipFixture() {
 			context.data.setBackpackContents(context.uuid, contents(63));
 			tooltip.forwardRequests = true;
-			references.when(() -> ItemStackReference.find(eq(context.minecraft.player), any(ItemStack.class))).thenReturn(Optional.of(reference));
 			packets.when(() -> ClientPacketDistributor.sendToServer(any(CustomPacketPayload.class))).thenAnswer(invocation -> {
 				outbound.add(invocation.getArgument(0));
 				return null;
@@ -1125,7 +1120,7 @@ class BackpackPreviewTest {
 		}
 
 		private RequestBackpackInventoryContentsPayload expectedRequest() {
-			return new RequestBackpackInventoryContentsPayload(context.uuid, reference);
+			return new RequestBackpackInventoryContentsPayload(context.uuid);
 		}
 
 		@Override
@@ -1136,11 +1131,7 @@ class BackpackPreviewTest {
 				try {
 					packets.close();
 				} finally {
-					try {
-						references.close();
-					} finally {
-						context.close();
-					}
+					context.close();
 				}
 			}
 		}
