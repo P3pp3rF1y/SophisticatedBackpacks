@@ -21,6 +21,7 @@ public class BackpackRenderInfo extends RenderInfo {
 	private static final String SLEEPING_BAG_TINT_TAG = "sleepingBagTint";
 	private static final MapCodec<Integer> SLEEPING_BAG_TINT = Codec.INT.fieldOf(SLEEPING_BAG_TINT_TAG);
 	private static final Cache<CustomData, Integer> SLEEPING_BAG_COLORS = CacheBuilder.newBuilder().weakKeys().maximumSize(256).build();
+	private static final Cache<CustomData, BackpackRenderInfo> RENDER_INFOS = CacheBuilder.newBuilder().weakKeys().maximumSize(256).build();
 	private final Supplier<ItemStack> backpack;
 	private static final Runnable NOOP_SAVE_HANDLER = () -> {
 	};
@@ -36,7 +37,18 @@ public class BackpackRenderInfo extends RenderInfo {
 	}
 
 	public static BackpackRenderInfo fromPhysicalStack(ItemStack backpack) {
-		return new BackpackRenderInfo(backpack, () -> NOOP_SAVE_HANDLER);
+		CustomData renderInfoTag = backpack.get(ModCoreDataComponents.RENDER_INFO_TAG);
+		if (renderInfoTag == null) {
+			return new BackpackRenderInfo(backpack, () -> NOOP_SAVE_HANDLER);
+		}
+		BackpackRenderInfo cached = RENDER_INFOS.getIfPresent(renderInfoTag);
+		if (cached != null) {
+			return cached;
+		}
+		// Cached instances are only for reading; setters write to the stack they were created from.
+		BackpackRenderInfo renderInfo = new BackpackRenderInfo(backpack, () -> NOOP_SAVE_HANDLER);
+		RENDER_INFOS.put(renderInfoTag, renderInfo);
+		return renderInfo;
 	}
 
 	public static int getSleepingBagColor(ItemStack backpack) {
