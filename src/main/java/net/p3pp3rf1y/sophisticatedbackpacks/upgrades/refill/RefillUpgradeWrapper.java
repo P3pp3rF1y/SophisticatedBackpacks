@@ -17,7 +17,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.network.codec.NeoForgeStreamCodecs;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
@@ -426,7 +425,7 @@ public class RefillUpgradeWrapper extends UpgradeWrapperBase<RefillUpgradeWrappe
 		private final Filler filler;
 
 		public static final Codec<TargetSlot> CODEC = StringRepresentable.fromEnum(TargetSlot::values);
-		public static final StreamCodec<FriendlyByteBuf, TargetSlot> STREAM_CODEC = NeoForgeStreamCodecs.enumCodec(TargetSlot.class);
+		public static final StreamCodec<FriendlyByteBuf, TargetSlot> STREAM_CODEC = ByteBufCodecs.enumCodec(TargetSlot.class, TargetSlot::ordinal).cast();
 
 		TargetSlot(String name, Component acronym, Component description, MissingCountGetter missingCountGetter, Filler filler) {
 			this.name = name;
